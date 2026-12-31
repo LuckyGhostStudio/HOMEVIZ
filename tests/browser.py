@@ -81,6 +81,8 @@ def check_thumbs(width, height):
     assert math.dist(marker()[:2], walking[:2]) > 0.001
     touch('End')
     frames()
+    page.wait_for_timeout(80)
+    frames()
     stopped = marker()
     frames()
     assert stopped == marker()
@@ -110,7 +112,17 @@ with sync_playwright() as p:
     assert not page.is_visible('#toolbar')
     page.mouse.move(540, 300, steps=3)
     frames()
-    assert marker()[2] > old[2] + 5
+    rotation = marker()[2] - old[2]
+    assert rotation > 5
+    page.mouse.down(button='right')
+    page.wait_for_timeout(250)
+    frames()
+    before = marker()
+    page.mouse.move(680, 300, steps=3)
+    frames()
+    focused = marker()[2] - before[2]
+    assert 0 < focused < rotation * .85, (rotation, focused)
+    page.mouse.up(button='right')
     page.keyboard.down('w')
     frames()
     page.keyboard.up('w')
@@ -139,6 +151,8 @@ with sync_playwright() as p:
     page.click('#settings')
     page.fill('#eye', '1.35')
     page.fill('#sensitivity', '1.5')
+    page.uncheck('#effects')
+    assert not page.is_checked('#effects')
     assert '1.35' in page.inner_text('#panel') and '1.50×' in page.inner_text('#panel')
     page.click('#restore')
     assert float(page.input_value('#sensitivity')) == 1

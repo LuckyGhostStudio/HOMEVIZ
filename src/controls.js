@@ -1,12 +1,14 @@
 // Keep an independent owner for each thumb. A cancelled gesture, lost
 // capture, or switch to another tab must always stop ongoing movement.
-export function bindControls({ canvas, stick, pins, start, isWalking, look, tap, refresh }) {
+export function bindControls({ canvas, stick, pins, start, isWalking, look, tap, refresh, stop }) {
   const keys = new Set()
   const thumb = stick.querySelector('#nub')
   const locked = () => document.pointerLockElement === canvas
   const body = document.body
   let drag = null
   let stickId = null
+  let focus = false,
+    pushing = false
   let joyX = 0,
     joyY = 0
 
@@ -25,13 +27,19 @@ export function bindControls({ canvas, stick, pins, start, isWalking, look, tap,
 
   function stopStick() {
     stickId = null
+    pushing = false
     joyX = joyY = 0
     thumb.style.transform = 'none'
   }
-  function release() {
+  function clearInput() {
     keys.clear()
     drag = null
     stopStick()
+    focus = false
+    stop()
+  }
+  function release() {
+    clearInput()
     if (locked()) document.exitPointerLock()
   }
 
@@ -39,12 +47,18 @@ export function bindControls({ canvas, stick, pins, start, isWalking, look, tap,
   function fallback() {
     label.textContent = '鼠标未锁定，按住拖动或点此重试'
   }
-  function enter() {
+  async function enter() {
     if (locked() || !isWalking()) return
     if (!canvas.requestPointerLock) return
     try {
-      // Some browsers return void and signal failure only via pointerlockerror.
-      canvas.requestPointerLock()?.catch(fallback)
+      // Prefer device deltas without OS acceleration. Older browsers may
+      // reject the option, ignore it or signal failure via pointerlockerror.
+      try {
+        await canvas.requestPointerLock({ unadjustedMovement: true })
+      } catch (err) {
+        if (err?.name !== 'NotSupportedError' && !(err instanceof TypeError)) throw err
+        await canvas.requestPointerLock()
+      }
     } catch {
       fallback()
     }
@@ -63,13 +77,22 @@ export function bindControls({ canvas, stick, pins, start, isWalking, look, tap,
       start.blur()
       label.textContent = '点击画面进入第一人称'
     } else {
-      keys.clear()
+      clearInput()
     }
     body.classList.toggle('playing', locked())
     refresh()
   })
   document.addEventListener('mousemove', (e) => {
-    if (locked() && isWalking()) look(e.movementX * 0.0025, e.movementY * 0.0025)
+    if (locked() && isWalking()) look(e.movementX * 0.0017, e.movementY * 0.0017)
+  })
+  canvas.addEventListener('contextmenu', (e) => {
+    if (locked()) e.preventDefault()
+  })
+  document.addEventListener('mousedown', (e) => {
+    if (locked() && e.button === 2) focus = true
+  })
+  document.addEventListener('mouseup', (e) => {
+    if (e.button === 2) focus = false
   })
 
   function beginLook(e, pin = null) {
@@ -90,7 +113,8 @@ export function bindControls({ canvas, stick, pins, start, isWalking, look, tap,
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y
     const touch = e.pointerType === 'touch'
-    if (!drag.moved && Math.hypot(dx, dy) < (touch ? 6 : 3)) return
+    const threshold = touch ? (drag.pin || !isWalking() ? 6 : 2) : 3
+    if (!drag.moved && Math.hypot(dx, dy) < threshold) return
     // In a mobile walk, swiping right turns right. In a fixed photograph
     // the picture follows the finger, as it does when dragging with a mouse.
     const longSide = Math.max(canvas.clientWidth, canvas.clientHeight)
@@ -125,7 +149,10 @@ export function bindControls({ canvas, stick, pins, start, isWalking, look, tap,
     const radius = r.width * 0.31
     const distance = Math.hypot(x, y)
     // A small neutral zone prevents drift while resting a thumb on the pad.
-    const magnitude = Math.min(1, Math.max(0, (distance / radius - 0.1) / 0.9))
+    const deflection = Math.min(1, Math.max(0, (distance / radius - 0.08) / 0.92))
+    const magnitude = deflection * (0.58 + 0.42 * deflection)
+    // Sprint only beyond the top of the pad. Hysteresis prevents flicker.
+    pushing = y < -r.height * (pushing ? 0.46 : 0.57)
     joyX = (x / (distance || 1)) * magnitude
     joyY = (y / (distance || 1)) * magnitude
     thumb.style.transform = `translate(${joyX * 81}%,${joyY * 81}%)`
@@ -160,8 +187,10 @@ export function bindControls({ canvas, stick, pins, start, isWalking, look, tap,
     return {
       forward: held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') - joyY,
       right: held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft') + joyX,
-      fast: held('ShiftLeft', 'ShiftRight'),
+      fast: pushing || held('ShiftLeft', 'ShiftRight'),
+      crouch: isWalking() && held('KeyC'),
+      focus,
     }
   }
-  return { release, motion }
+  return { release, clearInput, motion }
 }

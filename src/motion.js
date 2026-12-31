@@ -18,13 +18,39 @@ export function clear(x, z) {
   }
   return !drains.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < (p.r + radius) ** 2)
 }
-export function move(pos, dx, dz) {
-  // Split long frames and resolve axes separately to slide along walls.
-  const steps = Math.ceil(Math.hypot(dx, dz) / 0.065)
-  for (let i = 0; i < steps; i++) {
-    if (clear(pos.x + dx / steps, pos.z)) pos.x += dx / steps
-    if (clear(pos.x, pos.z + dz / steps)) pos.z += dz / steps
+// Resolve the disc against the closest point on each wall, jamb or pipe.
+// A diagonal input keeps its tangent component instead of snagging on a corner.
+function slide(pos, dx, dz) {
+  let x = pos.x + dx,
+    z = pos.z + dz
+  function project(a, b, r) {
+    const u = x - a,
+      v = z - b
+    const d2 = u * u + v * v
+    if (d2 >= r * r || !d2) return
+    const scale = (r + 1e-7) / Math.sqrt(d2)
+    x = a + u * scale
+    z = b + v * scale
   }
+  for (const {
+    bounds: [a, , b, A, , B],
+  } of blockers) {
+    project(Math.max(a, Math.min(A, x)), Math.max(b, Math.min(B, z)), radius)
+  }
+  for (const p of drains) project(p.x, p.z, radius + p.r)
+  if (clear(x, z)) {
+    pos.x = x
+    pos.z = z
+  } else {
+    // Intersecting contacts and the outer footprint still need a safe fallback.
+    if (clear(pos.x + dx, pos.z)) pos.x += dx
+    if (clear(pos.x, pos.z + dz)) pos.z += dz
+  }
+}
+
+export function move(pos, dx, dz) {
+  const steps = Math.ceil(Math.hypot(dx, dz) / 0.035)
+  for (let i = 0; i < steps; i++) slide(pos, dx / steps, dz / steps)
 }
 export function spawn(id) {
   const { x, z, yaw } = rooms[id]

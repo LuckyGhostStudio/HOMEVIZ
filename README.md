@@ -4,6 +4,8 @@
 
 ![毛坯模型去顶俯瞰](src/assets/cutaway.webp)
 
+[在浏览器里漫游](https://luckyghoststudio.github.io/HOMEVIZ/) · 电脑和手机共用同一个网址，公开版仅含模型。
+
 ## 打开漫游
 
 使用 Node.js 22.12+ 或 24，已在 Node.js 24、Chromium 和 Blender 4.3.2 下验证。
@@ -15,11 +17,13 @@ npm run dev
 
 用支持 WebGL 2 的浏览器打开 Vite 显示的地址。执行 `npm run build` 可得到可离线使用的 `dist/index.html`，贴图、脚本和样式全部内嵌。也可以将这个文件放到静态站点。
 
-- 电脑上单击画面空白处，直接移动鼠标转头。按 WASD 或方向键走路，按住 Shift 加速。按 Esc 释放鼠标并恢复工具栏。如果浏览器限制鼠标锁定，仍可拖动画面环视。
-- 手机上用左下角摇杆走路，右手同时滑动转头。轻推慢走，松开停步。横屏、竖屏均可。
+- 电脑上单击画面空白处，直接移动鼠标转头。按 WASD 或方向键走路，按住 Shift 快跑，按住 C 蹲下。锁定鼠标后按住右键可放大观察，松开恢复。按 Esc 释放鼠标并恢复工具栏。如果浏览器限制鼠标锁定，仍可拖动画面环视。
+- 手机上用左下角摇杆走路，右手同时滑动转头。轻推慢走，向上推过摇杆外圈快跑，松开停步。横屏、竖屏均可。
 - 点击地面标记、房间缩略图或户型图跳转。M 展开户型图，R 回到客餐厅。设备平台隔着高窗台，须用房间选择器进出。
 - 测距依次点选两个表面，读数是两点间三维直线距离，包含高度差。标注到厘米仅为方便比对。设置中可调视点高度、转头灵敏度、步速、曝光和地面标记。
 - 在带实拍的本地版本里，点击「实景对照」后固定机位。左侧为实拍，右侧为模型。拖动分界线或拖动画面同步转头，通过「切换房间」查看其他点位。退出对照回到之前的漫游位置。
+
+设置中的转头灵敏度、步速和镜头动态效果会保存在本机浏览器。容易晕 3D 时可关闭「步伐起伏与快跑视野」。系统开启“减少动态效果”时默认关闭此项。测距和实景对照保持镜头稳定。
 
 ### 在手机上离线打开
 
@@ -78,6 +82,10 @@ python3 tests/browser.py
 python3 tools/thumbnails.py
 mogrify -path src/assets/rooms -format webp -resize 300x -quality 86 .generated/rooms/*.png
 ```
+
+## 发布到 GitHub Pages
+
+站点从 `gh-pages` 分支根目录发布。更新前在 `main` 运行 `npm test`、`npm run build` 和 `python3 tests/browser.py dist/index.html`。再将标准构建的 `dist/index.html` 复制到 `gh-pages` 的独立工作目录并推送，保留 `.nojekyll`。两个分支不需合并。发布后用 `python3 tests/browser.py https://luckyghoststudio.github.io/HOMEVIZ/` 验证。
 
 ## 本地实拍资料
 

@@ -26,7 +26,8 @@ import { bindControls } from './controls.js'
 import { createView } from './view.js'
 import plate from './assets/cutaway.webp'
 import { plan } from './map.js'
-import { spawn, move, ground } from './motion.js'
+import { spawn, ground } from './motion.js'
+import { createWalker } from './walk.js'
 import { rooms, roomAt, surveys } from './places.js'
 
 const $ = (s) => document.querySelector(s)
@@ -74,8 +75,35 @@ try {
   throw e
 }
 const pos = spawn(2)
-const defaults = { eye: 1.6, speed: 1.7, sensitivity: 1, brightness: 1, pins: true }
+const walker = createWalker()
+const defaults = {
+  eye: 1.6,
+  speed: 2.05,
+  sensitivity: 1,
+  brightness: 1,
+  pins: true,
+  effects: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+}
 const options = { ...defaults }
+const preferencesKey = 'homeviz.controls.v1'
+try {
+  const saved = JSON.parse(localStorage.getItem(preferencesKey))
+  if (Number.isFinite(saved?.sensitivity) && saved.sensitivity >= 0.3 && saved.sensitivity <= 2.5)
+    options.sensitivity = saved.sensitivity
+  if (Number.isFinite(saved?.speed) && saved.speed >= 0.6 && saved.speed <= 3.2)
+    options.speed = saved.speed
+  if (typeof saved?.effects === 'boolean') options.effects = saved.effects
+} catch {
+  /* Local files and private browsers may disable storage. */
+}
+function rememberControls() {
+  const { speed, sensitivity, effects } = options
+  try {
+    localStorage.setItem(preferencesKey, JSON.stringify({ speed, sensitivity, effects }))
+  } catch {
+    /* Keep current options in memory. */
+  }
+}
 let dirty = true,
   current = -1,
   measuring = false,
@@ -104,6 +132,7 @@ function jump(id) {
     openStation(id)
     return
   }
+  controls.clearInput()
   Object.assign(pos, spawn(id))
   points.length = 0
   banner()
@@ -314,10 +343,12 @@ function openDialog(kind) {
         )
         .join('') +
       `<label>显示房间跳转标记<input type="checkbox" id="pins" ${options.pins ? 'checked' : ''}></label>
+      <label>步伐起伏与快跑视野<input type="checkbox" id="effects" ${options.effects ? 'checked' : ''}></label>
       <p><small>${comparing ? '对照中固定实拍机位，退出后可调整视点。' : '视点高度从所在房间地面起算。'}</small></p><button id="restore">恢复默认设置</button>`
     for (const el of panel.querySelectorAll('input'))
       el.oninput = () => {
         options[el.id] = el.type === 'checkbox' ? el.checked : Number(el.value)
+        if (['sensitivity', 'speed', 'effects'].includes(el.id)) rememberControls()
         if (el.type !== 'checkbox')
           el.previousSibling.querySelector('output').textContent =
             options[el.id].toFixed(2) + el.dataset.unit
@@ -325,6 +356,7 @@ function openDialog(kind) {
       }
     $('#restore').onclick = () => {
       Object.assign(options, defaults)
+      rememberControls()
       dirty = true
       openDialog(kind)
     }
@@ -332,8 +364,8 @@ function openDialog(kind) {
     panel.innerHTML = `
       <p>宜昌银河中南里 · 135-1 户型<br>约 135.29 m² 建筑面积 · 四室两厅两卫</p>
       <h3>移动与观察</h3>
-      <p>电脑上单击画面后，直接移动鼠标转头。用 WASD 或方向键移动，Shift 快走，Esc 释放鼠标。也可以按住鼠标拖动画面环视。</p>
-      <p>手机上用左下摇杆走路，同时在右侧滑动转头。摇杆推得越远，移动越快。可在设置中调整转头灵敏度。</p>
+      <p>电脑上单击画面后，直接移动鼠标转头。用 WASD 或方向键移动，按住 Shift 快跑、C 蹲下、鼠标右键放大观察。Esc 释放鼠标。也可以按住鼠标拖动画面环视。</p>
+      <p>手机上用左下摇杆走路，同时在右侧滑动转头。轻推慢走，向上推过摇杆外圈快跑。可在设置中调整转头灵敏度。</p>
       <p>点选地面标记或房间缩略图跳转。按 M 展开户型图，R 回到客餐厅。设备平台隔着高窗台，请从户型图进入或离开。</p>
       <h3>核对模型</h3>
       <p>${hasTour ? '实景对照固定在相近机位。左右拖动分界线，拖动画面可同步环视，切换房间可更换机位。' : '可从三维俯瞰核对房间布局。'}测距时依次点击两个建筑表面，可查看模型中的三维直线距离。</p>
@@ -378,13 +410,18 @@ const controls = bindControls({
   stick: $('#stick'),
   pins: $('#hotspots'),
   start: $('#startLook'),
+  stop() {
+    walker.reset()
+    dirty = true
+  },
   refresh: () => {
     dirty = true
   },
   isWalking: () => !measuring && !comparing && !modal.open,
   look(dx, dy) {
-    pos.heading += dx * options.sensitivity
-    pos.pitch = clamp(pos.pitch - dy * options.sensitivity, -1.49, 1.49)
+    const scale = options.sensitivity / Math.max(1, walker.zoom)
+    pos.heading += dx * scale
+    pos.pitch = clamp(pos.pitch - dy * scale, -1.49, 1.49)
     dirty = true
   },
   tap(x, y) {
@@ -418,26 +455,16 @@ function frame(t) {
   const dt = clamp((t - last) / 1000, 0, 0.1)
   last = t
   if (!comparing && !modal.open) {
-    const { forward, right, fast } = controls.motion()
-    if (forward || right) {
-      const len = (options.speed * dt * (fast ? 1.8 : 1)) / Math.max(1, Math.hypot(forward, right))
-      const s = Math.sin(pos.heading),
-        c = Math.cos(pos.heading)
-      move(pos, (s * forward + c * right) * len, (-c * forward + s * right) * len)
-      dirty = true
-    }
-    const y = ground(pos.x, pos.z)
-    if (Math.abs(pos.level - y) > 0.0005) {
-      pos.level += (y - pos.level) * (1 - Math.exp(-16 * dt))
-      dirty = true
-    }
+    const input = controls.motion()
+    if (walker.advance(pos, input, options, dt)) dirty = true
   }
-  if (dirty) {
+  if (view.adapt(t, dirty) || dirty) {
     view.draw(
       pos,
-      comparing ? surveys[station][2] : options.eye,
+      comparing ? surveys[station][2] : options.eye + (measuring ? 0 : walker.eyeOffset),
       options.brightness,
       photoReady ? split : 0,
+      comparing || measuring ? 1 : walker.zoom,
     )
     updateMap()
     drawMeasure()

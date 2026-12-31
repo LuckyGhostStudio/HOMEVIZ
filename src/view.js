@@ -1,4 +1,5 @@
 import { boxes } from './house.js'
+import { createResolutionController } from './resolution.js'
 import * as T from 'three'
 import { panorama } from './compare.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -129,17 +130,31 @@ export async function createView(canvas) {
     )
     return picker.intersectObject(shell)[0]
   }
+  const resolution = createResolutionController()
+  let fullRatio, minimumRatio
+  function adapt(now, moving) {
+    const ratio = Math.max(minimumRatio, fullRatio * resolution(now, moving))
+    if (Math.abs(renderer.getPixelRatio() - ratio) < 0.001) return false
+    renderer.setPixelRatio(ratio)
+    return true
+  }
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65, Math.sqrt(2800000 / (w * h))))
+    fullRatio = Math.min(window.devicePixelRatio, 1.65, Math.sqrt(2800000 / (w * h)))
+    minimumRatio = Math.min(fullRatio, Math.sqrt(540000 / (w * h)))
+    renderer.setPixelRatio(fullRatio)
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.fov = Math.max(58, Math.min(82, (2 * Math.atan(1.18 / camera.aspect) * 180) / Math.PI))
     camera.updateProjectionMatrix()
   }
   const reference = panorama()
-  function draw(pos, eye, brightness, split = 0) {
+  function draw(pos, eye, brightness, split = 0, zoom = 1) {
+    if (camera.zoom !== zoom) {
+      camera.zoom = zoom
+      camera.updateProjectionMatrix()
+    }
     uniforms.brightness.value = brightness
     camera.rotation.set(pos.pitch, -pos.heading, 0, 'YXZ')
     camera.position.set(pos.x, pos.level + eye, pos.z)
@@ -153,7 +168,7 @@ export async function createView(canvas) {
     }
   }
   resize()
-  return { draw, resize, pick, camera, scene, reference }
+  return { draw, resize, adapt, pick, camera, scene, reference }
 }
 
 // Omit caps fully covered by a neighbouring opaque box, e.g. at lintels.

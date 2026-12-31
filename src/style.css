@@ -471,7 +471,7 @@ dialog label {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin: 18px 0 7px;
+  margin: 15px 0 7px;
 }
 input {
   accent-color: var(--accent);
@@ -768,11 +768,11 @@ input[type='checkbox'] {
     margin: 0;
   }
   .settings p {
-    grid-column: span 2;
     text-align: center;
+    align-self: center;
   }
   .settings #restore {
-    grid-area: 3 / 2;
+    grid-area: 4 / 2;
   }
   #modal.plan {
     width: min(96vw, 125dvh);
@@ -855,6 +855,29 @@ input[type='checkbox'] {
   left: 50%;
   transform: translateX(-50%);
   background: #15181a99;
+  max-width: 94vw;
+  animation: calm 1s 5s forwards;
+}
+@keyframes calm {
+  to {
+    opacity: 0.22;
+  }
+}
+@media (max-width: 940px) {
+  .playing #lockHelp {
+    top: 18px;
+    bottom: auto;
+    font-size: 11px;
+  }
+  .playing #lockHelp kbd {
+    margin-left: 5px;
+    margin-right: 3px;
+  }
+}
+@media (max-width: 515px) {
+  .playing #lockHelp {
+    display: none;
+  }
 }
 #lockHelp kbd {
   width: auto;
@@ -867,9 +890,12 @@ input[type='checkbox'] {
 }
 .playing #mini {
   pointer-events: none;
+  width: clamp(122px, 23vw, 164px);
+  padding: 12px;
+  gap: 9px;
 }
 .playing #mini .lucide:last-child {
-  visibility: hidden;
+  display: none;
 }
 
 /* Leave the right half clear for continuous camera drags on touchscreens. */
