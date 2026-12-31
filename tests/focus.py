@@ -90,6 +90,17 @@ with sync_playwright() as pw:
     page.wait_for_function(
         "!document.pointerLockElement && !document.body.classList.contains('playing')"
     )
+    # Replay a late unlock notification while the next native lock request
+    # is pending. A rapid click after Esc can produce this ordering.
+    page.evaluate("""()=>{
+      const canvas=document.querySelector('#scene')
+      const request=canvas.requestPointerLock.bind(canvas)
+      canvas.requestPointerLock=(...options)=>{
+        delete canvas.requestPointerLock
+        document.dispatchEvent(new Event('pointerlockchange'))
+        return request(...options)
+      }
+    }""")
     page.mouse.move(150, 130)
     page.mouse.down()
     page.wait_for_function(locked)

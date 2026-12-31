@@ -118,16 +118,18 @@ export function bindControls({
   document.addEventListener('pointerlockchange', () => {
     drag = null
     if (locked()) {
-      if (!pendingLock || !isWalking()) return release()
+      if (!isWalking() || (!pendingLock && !body.classList.contains('playing'))) return release()
+      pendingLock = false
       stopStick()
       for (const { button, label, text } of entries) {
         button.blur()
         label.textContent = text
       }
     } else {
+      // A queued unlock notification may arrive after the next press.
+      // Only release(), failure, or a grant ends that new request.
       clearInput()
     }
-    pendingLock = false
     body.classList.toggle('playing', locked())
     refresh()
   })
