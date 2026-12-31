@@ -7,7 +7,7 @@ export function hands(camera, physics, content, sound, notify) {
     from,
     turn = 0,
     tilt = 0,
-    distance = 0.45,
+    distance = 0.414,
     checking = false,
     drink = 0,
     landing
@@ -17,7 +17,7 @@ export function hands(camera, physics, content, sound, notify) {
     physics.grab(a)
     held = a
     checking = false
-    distance = 0.45
+    distance = 0.414
     tilt = turn = 0
     from = a.mesh.position.clone()
     until = 0.3
@@ -60,7 +60,7 @@ export function hands(camera, physics, content, sound, notify) {
     }
     marker.visible = !!landing
     const sip = drink ? Math.sin((Math.PI * drink) / 1.07) : 0
-    const offset = checking ? v(0, -0.01, -distance) : v(0.164 * ratio, -0.137, -distance)
+    const offset = checking ? v(0, -0.01, -distance) : v(0.146 * ratio, -0.112, -distance)
     offset.lerp(v(0.03, -0.054, -0.176), sip)
     offset.applyQuaternion(q)
     const limit = physics.carried({
@@ -75,27 +75,35 @@ export function hands(camera, physics, content, sound, notify) {
     const t = MathUtils.smoothstep(1 - until / 0.3, 0, 1)
     held.mesh.position.lerpVectors(from, goal, t)
     const yaw = new Euler().setFromQuaternion(q, 'YXZ').y
-    const orient = new Quaternion().setFromEuler(
-      new Euler(
-        tilt + 1.09 * sip,
-        yaw + turn + (held.kind === 'remote' ? Math.PI / 2 : 0),
-        0,
-        'YXZ',
-      ),
-    )
-    if (checking) orient.copy(q).multiply(new Quaternion().setFromEuler(new Euler(tilt, turn, 0)))
+    const remote = held.kind === 'remote'
+    const flat = remote || held.kind === 'book'
+    // Pitch the palm with the camera for flat objects. Keep a
+    // drink upright until sipping, even when looking down at the counter.
+    const hand =
+      flat || checking
+        ? q.clone().multiply(new Quaternion().setFromAxisAngle(v(1, 0, 0), checking ? 0 : 0.48))
+        : new Quaternion().setFromEuler(new Euler(1.09 * sip, yaw, 0, 'YXZ'))
+    const orient = hand
+      .clone()
+      .multiply(
+        new Quaternion().setFromEuler(new Euler(tilt, turn + (remote ? Math.PI / 2 : 0), 0)),
+      )
     held.mesh.quaternion.slerp(orient, t === 1 ? 1 : 1 - Math.exp(-dt * 21))
+    const radius = Math.min(0.095, Math.max(held.size.x, held.size.z) * 0.5)
+    const offsetHand = flat
+      ? v(remote ? 0.058 : 0.1, -held.size.y * 0.5 - 0.019, 0.067)
+      : v(radius + 0.017, -0.012, 0.065)
     return {
-      point: held.mesh.position
-        .clone()
-        .add(
-          v(
-            held.kind === 'remote' ? 0.048 : Math.min(0.115, held.size.x * 0.52),
-            -0.024,
-            0.071,
-          ).applyQuaternion(q),
-        ),
-      weight: 1,
+      center: held.mesh.position,
+      point: held.mesh.position.clone().add(offsetHand.applyQuaternion(hand)),
+      direction: (flat ? v(-0.84, 0.015, -0.54) : v(-0.06, 0, -1))
+        .normalize()
+        .applyQuaternion(hand),
+      thumb: (flat ? v(0.54, 0, -0.84) : v(0, 1, 0)).applyQuaternion(hand),
+      grasp: true,
+      flat,
+      curl: flat ? (remote ? 0.89 : 0.46) : MathUtils.clamp(0.05 / radius, 0.45, 1.1),
+      weight: t,
     }
   }
   return {

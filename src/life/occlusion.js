@@ -10,11 +10,14 @@ const walls = boxes
       ? [false, (z + Z) / 2, x + 0.002, X - 0.002]
       : [true, (x + X) / 2, z + 0.002, Z - 0.002],
   )
-export function hidden(eye, box) {
+export function hidden(eye, box, mirrorX) {
   if (box.max.y > 2.76 || box.min.y < -0.2) return false
   const { min, max } = box
   for (let i = 0; i < walls.length; i++) {
     const [cross, plane, a, b] = walls[i]
+    // A reflected eye is behind the wall that supports the glass. Only
+    // count occluders entirely in front of that mirror.
+    if (mirrorX !== undefined && (!cross || (plane - mirrorX) * (eye.x - mirrorX) >= 0)) continue
     const origin = cross ? eye.x : eye.z,
       left = cross ? min.x : min.z,
       right = cross ? max.x : max.z

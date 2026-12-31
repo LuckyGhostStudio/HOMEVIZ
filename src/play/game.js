@@ -57,7 +57,7 @@ export function game({
   key.position.set(-0.6, 1, 1)
   scene.add(light, key)
   const sound = soundscape(),
-    actor = avatar(scene, material),
+    actor = avatar(scene, invalidate, notify),
     pose = posture(pos, life, options)
   const ray = new T.Raycaster()
   const pointerNdc = new T.Vector2()
@@ -653,9 +653,14 @@ export function game({
   }
   function viewPose(eye) {
     if (!active || (!life.seat && !pose.active))
-      return { ...pos, y: pos.level + eye, blend: 0, recline: 0 }
+      return { ...pos, eye: options.eye, y: pos.level + eye, blend: 0, recline: 0 }
     const b = pose.sample()
-    if (life.seat) b.bodyHeading = (life.seat.seat[2] * Math.PI) / 180
+    b.eye = options.eye
+    if (life.seat) {
+      const seat = (life.seat.seat[2] * Math.PI) / 180
+      const bed = life.seat.id === 'singleBed' ? Math.PI : 1.5 * Math.PI
+      b.bodyHeading = T.MathUtils.lerp(seat, bed, b.recline)
+    }
     return b
   }
   function render(p, air) {
@@ -687,7 +692,7 @@ export function game({
       point.lerp(camera.position, 0.07)
       contact = { weight, point }
     }
-    actor.update(camera, p, frameDt, contact, !!carry?.held, scheme, air)
+    actor.update(camera, p, frameDt, contact, scheme, air)
     sound.update(camera, life, room, !pose.active && !life.seat, air)
   }
   return {

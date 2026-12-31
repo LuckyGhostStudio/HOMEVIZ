@@ -4,6 +4,10 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 
 const notices = ['three', 'lucide', '@dimforge/rapier3d-compat']
   .map((pkg) => pkg + '\n' + readFileSync('node_modules/' + pkg + '/LICENSE', 'utf8'))
+  .concat(
+    'Microsoft Rocketbox Male_Adult_08 (adapted)\n' +
+      readFileSync('src/assets/visitor/LICENSE.md', 'utf8'),
+  )
   .join('\n')
 
 export default defineConfig({

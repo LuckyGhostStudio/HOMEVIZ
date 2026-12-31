@@ -311,7 +311,7 @@ export async function createView(canvas, invalidate = () => {}) {
     camera.updateMatrixWorld()
     beforeRender?.()
     skybox.position.copy(camera.position)
-    interior?.userData.prepare(camera)
+    interior?.userData.prepare(camera, quality)
     renderer.render(scene, camera)
     if (split > 0) {
       renderer.setScissorTest(true)

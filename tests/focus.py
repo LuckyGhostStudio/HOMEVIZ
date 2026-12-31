@@ -1,6 +1,7 @@
 """Run after npm run build:site. Exercise locked mouse input on the compiled app."""
 
 from pathlib import Path
+
 from playwright.sync_api import sync_playwright
 
 site = Path("site-dist")
@@ -27,10 +28,17 @@ with sync_playwright() as pw:
     page.add_init_script("localStorage.setItem('homeviz.quality','lite')")
     page.goto("http://homeviz.test/?style=minimal&room=4")
     page.wait_for_selector("#loader", state="hidden")
+    page.wait_for_function(
+        """()=>performance.getEntriesByType('resource').some(
+        e=>e.name.includes('/visitor-') && e.name.endsWith('.glb') && e.decodedBodySize>0)"""
+    )
+    print("PASS visitor downloaded", flush=True)
     page.locator("#scene").click(position={"x": 150, "y": 130})
     page.wait_for_function(
         "document.pointerLockElement===document.querySelector('#scene')"
     )
+
+    print("PASS pointer lock", flush=True)
 
     # Distribute input over animation frames, as a mouse does. Keep this
     # deterministic even when Chromium's software renderer is very slow.
