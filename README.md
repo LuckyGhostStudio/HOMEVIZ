@@ -4,7 +4,7 @@
 
 [现代简约](https://luckyghoststudio.github.io/HOMEVIZ/?style=minimal) · [现代原木](https://luckyghoststudio.github.io/HOMEVIZ/?style=oak) · [毛坯](https://luckyghoststudio.github.io/HOMEVIZ/?style=bare)
 
-![现代简约全屋去顶俯瞰](src/assets/minimal-cutaway.webp)
+![现代简约全屋去顶俯瞰](src/assets/minimal-glazed-cutaway.webp)
 
 [在浏览器里漫游](https://luckyghoststudio.github.io/HOMEVIZ/) · 电脑和手机共用同一个网址，公开版仅含模型。
 
@@ -12,11 +12,21 @@
 
 切换时保留视角。若站位与新方案的家具重叠，会自动移到同一房间的附近空位。房间缩略图、地图、测距、俯瞰图和碰撞随方案变化。本地实拍对照期间暂时显示毛坯，退出后恢复原方案和站位。
 
+## 阳台方案
+
+从沙发旁朝窗外看　[开放阳台](https://luckyghoststudio.github.io/HOMEVIZ/?style=minimal&view=window&balcony=open) · [封窗留栏](https://luckyghoststudio.github.io/HOMEVIZ/?style=minimal&view=window&balcony=glazed) · [封窗无栏预览](https://luckyghoststudio.github.io/HOMEVIZ/?style=minimal&view=window&balcony=clear)
+
+点击右上方选项或按 G 原地比较，镜头朝向和站位保持不变。现代简约默认封窗留栏，现代原木默认开放。手动选择的阳台方案会沿用到两种装修中。网址保留所选方案，添加 `room=3` 可从阳台内部开始漫游。毛坯和实景对照始终保留原始开放护栏和保护膜。
+
+约 8.8 米宽的开口沿原护栏外侧设置深色细框，中间留固定观景玻璃，两侧各布置一扇通风窗。窗扇只展示关闭状态。三种模式共用原门槛、挡水台和通行边界。窗外景观与玻璃反射为示意。
+
+**无栏仅供视野对比，建议暂时保留原护栏。** 封窗本身不能证明防坠安全。实际方案需由专业人员结合现场尺寸、风荷载、玻璃、型材、锚固、开启方式及防护要求复核，并确认当地规定和物业要求。
+
 ## 现代简约 · 第二套全屋方案
 
-![客餐厅](src/assets/rooms/minimal-2.webp) ![北次卧](src/assets/rooms/minimal-5.webp) ![主卧](src/assets/rooms/minimal-11.webp)
+![客餐厅](src/assets/rooms/minimal-glazed-2.webp) ![北次卧](src/assets/rooms/minimal-5.webp) ![主卧](src/assets/rooms/minimal-11.webp)
 
-- 客餐厅铺浅灰大砖，搭配暖白柜门、深胡桃木悬柜和细黑色灯具。沙发改为两组低背模块，椭圆餐桌约 1.62 × 0.87 m，四把弧背椅分列两侧。厨房延续单排布局，增加石纹挡水板。
+- 客餐厅铺浅灰大砖，搭配暖白柜门、深胡桃木悬柜和细黑色灯具。沙发改为两组低背模块。1.36 × 0.76 m 石材茶几与沙发前沿净距约 0.42 m，至电视柜约 0.83 m。椭圆餐桌约 1.62 × 0.87 m，四把弧背椅分列两侧。厨房延续单排布局，增加石纹挡水板。
 - 阳台东端改为双人长椅与小圆几，西端家政区增加吊柜。保留阳台和设备平台的栏杆、高差与外墙洞口。
 - 主卧使用分块软包、偏心圆盘壁灯和细筒吊灯。北次卧采用 1.20 × 1.94 m 单人床，床侧至衣柜的模型净距约 0.64 m。北次卧 2 保留床下收纳，南次卧保留沙发床与工作台。
 - 两卫采用横向镜前灯、矩形台盆、深木色悬柜和大规格灰砖。水电与防水条件、设备检修及北次卧 2 拟装窗的限制与第一套相同。
@@ -29,7 +39,7 @@
 
 - 客餐厅采用浅橡木地面、暖白墙面、低矮电视柜和三人沙发，搭配 1.61 × 0.85 m 四人桌。收椅时，椅背至沙发背面约 1.08 m。客厅和卧室之间保留横向通道。
 - 厨房保留原有窗和约 2.09 m 宽的开口，沿长墙安排冰箱、灶台、操作台与水槽。柜深约 0.63 m，柜前至对侧墙面约 0.96 m。厨房门、燃气和排烟方案待现场确认。
-- 大阳台保留高差、护栏和梁，示意拆除护栏保护膜后的状态。两端为洗衣柜和双椅休闲区，保留中部通道。阳台未封窗，内外门窗、防水及家电防雨条件待核实。
+- 大阳台保留高差、护栏和梁，示意拆除护栏保护膜后的状态。两端为洗衣柜和双椅休闲区，保留中部通道。默认阳台未封窗，内外门窗、防水及家电防雨条件待核实。
 - 玄关的换鞋凳、浅鞋柜和挂钩靠一侧布置，对面留出检修面板，增设全身镜。过道用同色木门套、灯带和小幅挂画衔接卧室。
 - 主卧放 1.80 × 2.00 m 床，床尾设窄边柜。衣帽区保留约 1.05 m 柜间通道通往主卫。主卧、南次卧和北次卧保留飘窗与原窗扇分格。
 - 北次卧放 1.35 × 1.94 m 客床和推拉门衣柜。床侧与衣柜之间约 0.49 m，仍较紧，定制前请实测。北次卧 2 放 1.02 × 1.98 m 单人床、床下抽屉和书桌。通往设备平台的窗洞在实拍中未见窗框，装修版增加一樘拟装窗和罗马帘。平台百叶机罩仅作占位。
@@ -55,7 +65,9 @@ npm run dev
 - 测距依次点选两个表面，读数是两点间三维直线距离，包含高度差。标注到厘米仅为方便比对。设置中可调视点高度、转头灵敏度、步速、曝光和地面标记。
 - 在带实拍的本地版本里，点击「实景对照」后固定机位。左侧为实拍，右侧为模型。拖动分界线或拖动画面同步转头，点击房间名旁的箭头逐间检查，也可以通过「切换房间」直接选点。每个机位都有两个对应角度，点击名称会复位分界线和朝向。退出对照回到之前的漫游位置。
 
-设置中的转头灵敏度、步速和镜头动态效果会保存在本机浏览器。容易晕 3D 时可关闭「步伐起伏与快跑视野」。系统开启“减少动态效果”时默认关闭此项。测距和实景对照保持镜头稳定。
+「柔和鼠标转向」默认开启。鼠标锁定和按住拖动时，转向增益取原来的 80%，用约 16 毫秒的时间常数吸收不均匀的输入。关闭可恢复原来的响应。手机滑动、实景对照和测距保持直接响应。
+
+设置中的转头灵敏度、步速、鼠标转向和镜头动态效果会保存在本机浏览器。容易晕 3D 时可关闭「步伐起伏与快跑视野」。系统开启“减少动态效果”时默认关闭此项。测距和实景对照保持镜头稳定。
 
 ### 在手机上离线打开
 
@@ -159,7 +171,18 @@ blender -b .generated/HOMEVIZ-minimal.blend -t 4 --python-exit-code 1 -P tools/c
 convert .generated/minimal-cutaway.png -resize 1400x -quality 92 src/assets/minimal-cutaway.webp
 ```
 
-先按上文生成毛坯工程。装修工程另存为 `.generated/HOMEVIZ-oak.blend` 和 `.generated/HOMEVIZ-minimal.blend`，集合 11 为家具与饰面，集合 12 为装修顶面及灯光，集合 13 保留隐藏的护栏保护膜。14 台方案相机包含网页的 13 个站位和一个餐厅视角。Blender 使用独立的 Cycles 材质和灯光，画面与网页有差异。
+两套方案的封窗俯瞰图使用相同的摄像机和分辨率。
+
+```sh
+for scheme in minimal oak; do
+  for mode in glazed clear; do
+    blender -b ".generated/HOMEVIZ-$scheme.blend" -t 4 --python-exit-code 1 -P tools/cutaway.py -- "$mode"
+    convert ".generated/$scheme-$mode-cutaway.png" -resize 1400x -quality 92 "src/assets/$scheme-$mode-cutaway.webp"
+  done
+done
+```
+
+先按上文生成毛坯工程。装修工程另存为 `.generated/HOMEVIZ-oak.blend` 和 `.generated/HOMEVIZ-minimal.blend`，集合 11 为家具与饰面，集合 12 为装修顶面及灯光，集合 13 保留隐藏的护栏保护膜，集合 14 为独立的封窗构件。14 台方案相机包含网页的 13 个站位和一个餐厅视角。Blender 使用独立的 Cycles 材质和灯光，画面与网页有差异。
 
 ## 发布到 GitHub Pages
 

@@ -1184,3 +1184,76 @@ input[type='checkbox'] {
     padding: 0 5px;
   }
 }
+
+/* Balcony choices stay clear of the thumb controls and room map. */
+#balcony {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 24px;
+  pointer-events: auto;
+}
+#balcony button {
+  padding: 0 13px;
+  height: 32px;
+  font-size: 13px;
+  border-radius: 18px;
+  white-space: nowrap;
+}
+#balcony button[aria-pressed='true'] {
+  background: #fffaf3;
+  color: #292723;
+  font-weight: 600;
+  box-shadow: 0 1px 5px #18171336;
+}
+#guardNote {
+  position: fixed;
+  right: var(--edge);
+  top: calc(max(env(safe-area-inset-top), clamp(20px, 3.6vh, 42px)) + 108px);
+  font-size: 12px;
+  line-height: 1.6;
+  max-width: 225px;
+  border-radius: 13px;
+  padding: 8px 12px;
+  pointer-events: none;
+}
+@media (max-width: 850px) {
+  #balcony {
+    padding: 3px;
+  }
+  #balcony button {
+    font-size: 12px;
+    padding: 0 9px;
+  }
+}
+@media (max-width: 610px) {
+  #balcony {
+    top: 101px;
+  }
+  #guardNote {
+    top: calc(max(env(safe-area-inset-top), clamp(20px, 3.6vh, 42px)) + 149px);
+    max-width: min(220px, 52vw);
+  }
+}
+@media (max-width: 410px) {
+  #balcony button {
+    padding: 0 7px;
+  }
+  #balcony span {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  #balcony button {
+    padding: 0 5px;
+  }
+}
+@media (max-height: 510px) {
+  .settings p {
+    grid-column: 1 / -1;
+  }
+}

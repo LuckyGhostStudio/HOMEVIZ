@@ -17,6 +17,8 @@ with sync_playwright() as p:
         prefix=scheme+'-' if scheme!='bare' else ''
         if i==0:
             page.click('#'+scheme)
+            if scheme!='bare':
+                page.click('[data-mode="open"]')
         page.click('#switch')
         button=page.locator(f'#gallery button[data-id="{i}"]')
         name=button.inner_text()
@@ -24,4 +26,10 @@ with sync_playwright() as p:
         page.wait_for_function("text=>document.querySelector('#current').textContent===text",arg=name)
         page.wait_for_timeout(180)
         page.screenshot(path=output/f'{prefix}{i}.png')
+        if scheme!='bare' and i in (2,3):
+            for mode in ('glazed','clear'):
+                page.click(f'[data-mode="{mode}"]')
+                page.wait_for_timeout(180)
+                page.screenshot(path=output/f'{prefix}{mode}-{i}.png')
+            page.click('[data-mode="open"]')
     browser.close()

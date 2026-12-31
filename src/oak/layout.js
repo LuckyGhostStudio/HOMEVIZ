@@ -1,3 +1,5 @@
+import { coffee, sideTable } from '../minimal/tables.js'
+
 // [min x, min z, max x, max z] in surveyed metres. Physical envelopes
 // double as footprints on both maps; rugs and wall art are walkable.
 const shared = [
@@ -67,8 +69,18 @@ const oak = [
 const minimal = [
   ...shared,
   [5.37, 4.265, 6.4, 6.935], // modules and two arms
-  [6.843, 4.845, 7.481, 5.939],
-  [7.137, 5.898, 7.623, 6.384],
+  [
+    coffee.x - coffee.width / 2,
+    coffee.z - coffee.length / 2,
+    coffee.x + coffee.width / 2,
+    coffee.z + coffee.length / 2,
+  ],
+  [
+    sideTable.x - sideTable.radius,
+    sideTable.z - sideTable.radius,
+    sideTable.x + sideTable.radius,
+    sideTable.z + sideTable.radius,
+  ],
   [8.401, 4.14, 8.9, 7.273],
   [7.714, 6.74, 8.13, 7.164],
   [6.452, 6.766, 6.74, 7.054],

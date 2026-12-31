@@ -5,13 +5,18 @@ export function createResolutionController() {
   let consecutive = false
   let pressure = 0
   let scale = 1
+  let restored = false
   return function resolution(now, rendering) {
     if (!rendering) {
       consecutive = false
       pressure = 0
-      return now - lastRender > 300 ? 1 : scale
+      // A brief pause between mouse sweeps isn't a reason to resize the
+      // framebuffer twice. Restore detail only when the view has settled.
+      if (now - lastRender > 1000) restored = true
+      return restored ? 1 : scale
     }
     if (consecutive) {
+      restored = false
       const ms = now - lastRender
       if (ms > 23) pressure = Math.max(0, pressure) + 1
       else if (ms < 18) pressure = Math.min(0, pressure) - 1
@@ -26,6 +31,6 @@ export function createResolutionController() {
     }
     lastRender = now
     consecutive = true
-    return scale
+    return restored ? 1 : scale
   }
 }

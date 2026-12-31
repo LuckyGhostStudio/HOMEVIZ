@@ -154,6 +154,21 @@ with sync_playwright() as p:
     frames()
     assert marker() == initial and page.get_attribute('#minimal','aria-pressed') == 'true'
     print('PASS desktop three-way switch by button, B and V', flush=True)
+    assert page.get_attribute('[data-mode="glazed"]', 'aria-pressed') == 'true'
+    page.keyboard.press('g')
+    frames()
+    assert 'balcony=clear' in page.url and marker() == initial
+    page.keyboard.press('v')
+    frames()
+    assert not page.is_visible('#balcony')
+    page.keyboard.press('v')
+    frames()
+    assert page.get_attribute('[data-mode="clear"]', 'aria-pressed') == 'true'
+    for mode in ['open', 'glazed']:
+        page.click('[data-mode="' + mode + '"]')
+        frames()
+        assert 'balcony=' + mode in page.url and marker() == initial
+    print('PASS desktop G, visible guard, hidden guard and original balcony', flush=True)
     page.locator('.pin:visible').first.click()
     page.wait_for_function("document.querySelector('#current').innerText!='客餐厅'")
     page.click('#reset')
@@ -224,6 +239,10 @@ with sync_playwright() as p:
     page.locator('#gallery [data-id="11"]').click()
     page.wait_for_function("document.querySelector('#current').innerText=='主卧'")
     page.click('#settings')
+    assert page.is_checked('#softMouse')
+    previous_effects = page.is_checked('#effects')
+    page.uncheck('#softMouse')
+    assert page.is_checked('#effects') == previous_effects
     page.fill('#eye', '1.35')
     page.fill('#sensitivity', '1.5')
     page.uncheck('#effects')
@@ -231,6 +250,7 @@ with sync_playwright() as p:
     assert '1.35' in page.inner_text('#panel') and '1.50×' in page.inner_text('#panel')
     page.click('#restore')
     assert float(page.input_value('#sensitivity')) == 1
+    assert page.is_checked('#softMouse') and page.is_checked('#effects') == previous_effects
     page.click('#close')
     if page.evaluate('!!window.HOMEVIZ_TOUR'):
         page.click('#compare')
@@ -287,7 +307,11 @@ with sync_playwright() as p:
     frames()
     assert page.get_attribute('#minimal','aria-pressed') == 'true'
     assert marker() == initial
-    print('PASS mobile three-way same-camera switch', flush=True)
+    for mode in ['clear', 'open', 'glazed']:
+        page.tap('[data-mode="' + mode + '"]')
+        frames()
+        assert 'balcony=' + mode in page.url and marker() == initial
+    print('PASS mobile three-way same-camera switch and balcony options', flush=True)
     pin = page.locator('.pin:visible').first
     r = pin.bounding_box()
     x, y = r['x'] + 16, r['y'] + 12

@@ -96,7 +96,7 @@ export function bindControls({
     refresh()
   })
   document.addEventListener('mousemove', (e) => {
-    if (locked() && isWalking()) look(e.movementX * 0.0017, e.movementY * 0.0017)
+    if (locked() && isWalking()) look(e.movementX * 0.0017, e.movementY * 0.0017, true)
   })
   canvas.addEventListener('contextmenu', (e) => {
     if (locked()) e.preventDefault()
@@ -133,7 +133,7 @@ export function bindControls({
     const longSide = Math.max(canvas.clientWidth, canvas.clientHeight)
     const scale = Math.PI / Math.min(860, Math.max(540, longSide * 0.8))
     const step = touch && isWalking() ? scale : -2 / canvas.clientHeight
-    look(dx * step, dy * step)
+    look(dx * step, dy * step, e.pointerType === 'mouse')
     drag.x = e.clientX
     drag.y = e.clientY
     drag.moved = true

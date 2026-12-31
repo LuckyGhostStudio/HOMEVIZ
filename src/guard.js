@@ -1,3 +1,5 @@
+import { railLine } from './balcony.js'
+
 // Profile dimensions in metres. Estimated from the living room, balcony,
 // equipment ledge and vestibule panoramas. +normal points into the room.
 export function buildGuards(box) {
@@ -54,7 +56,7 @@ export function buildGuards(box) {
       wrap('panel', start + pitch * first - 0.011, start + pitch * last + 0.011, 0.193, 1.06, 0.026)
     }
   }
-  guard(0.1, 8.9, 9.625, 8, 8, -1)
+  guard(0.1, 8.9, railLine, 8, 8, -1)
   guard(7.6, 10.4, -0.79, 3, 7, 1)
   guard(1.51, 5.3, -1.89, 3, 0, 1)
   guard(-1.89, 0.6, 5.3, 2, 0, -1, true)

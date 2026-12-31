@@ -1,3 +1,4 @@
+import { coffee, sideTable } from './tables.js'
 import { PI, cos, sin, tau } from '../oak/model.js'
 import { details } from '../oak/details.js'
 import { joinery } from '../oak/joinery.js'
@@ -38,26 +39,30 @@ export function social(s) {
     oval('sienna', 0.103, 0.545, 0.666, 0.183, 0.173, 0.455, [0, 0.14, 0], 34)
   })
   section('11 • 石材茶几与边几')
-  box('walnut', 7.162, 0.129, 5.392, 0.444, 0.221, 0.824, 0.013, 5)
-  box('graphite', 7.162, 0.243, 5.392, 0.49, 0.022, 0.906, 0.008)
-  box('travertine', 7.162, 0.302, 5.392, 0.638, 0.108, 1.094, 0.015, 16)
-  books(7.13, 0.358, 5.163, 0.98)
-  pot('graphite', 7.143, 0.357, 5.652, 0.147, 0.061, 2)
-  // Cantilevered circular table, clear of the stone top.
-  rod('graphite', [7.38, 0.021, 6.141], [7.38, 0.038, 6.141], 0.176, 0.174, 44)
-  rod('graphite', [7.38, 0.033, 6.141], [7.38, 0.466, 6.141], 0.024, 0.021, 24)
-  rod('walnut', [7.38, 0.453, 6.141], [7.38, 0.488, 6.141], 0.243, 0.243, 56)
-  pot('ivory', 7.377, 0.489, 6.16, 0.057, 0.074)
-  tube(
-    'ivory',
-    [
-      [7.375, 0.541, 6.2],
-      [7.374, 0.55, 6.238],
-      [7.374, 0.507, 6.241],
-      [7.375, 0.507, 6.2],
-    ],
-    0.006,
-  )
+  at(coffee.x, 0, coffee.z, 0, () => {
+    box('walnut', 0, 0.129, 0, 0.536, 0.221, 1.064, 0.013, 5)
+    box('graphite', 0, 0.243, 0, 0.59, 0.022, 1.144, 0.008)
+    box('travertine', 0, 0.302, 0, coffee.width, 0.108, coffee.length, 0.024, 16)
+    books(-0.052, 0.358, -0.342, 0.98)
+    pot('graphite', 0.023, 0.357, 0.259, 0.147, 0.061, 2)
+  })
+  // Separate the round side table from the stone top, leaving an 87 mm gap.
+  at(sideTable.x, 0, sideTable.z, 0, () => {
+    rod('graphite', [0, 0.021, 0], [0, 0.038, 0], 0.176, 0.174, 44)
+    rod('graphite', [0, 0.033, 0], [0, 0.466, 0], 0.024, 0.021, 24)
+    rod('walnut', [0, 0.453, 0], [0, 0.488, 0], sideTable.radius, sideTable.radius, 56)
+    pot('ivory', -0.003, 0.489, 0.019, 0.057, 0.074)
+    tube(
+      'ivory',
+      [
+        [-0.005, 0.541, 0.059],
+        [-0.006, 0.55, 0.097],
+        [-0.006, 0.507, 0.1],
+        [-0.005, 0.507, 0.059],
+      ],
+      0.006,
+    )
+  })
   section('12 • 悬浮电视墙')
   // Flush pale mineral facing on a dark recessed backer. Align the shadow
   // joints with the screen and keep the approach from the corridor open.

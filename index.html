@@ -20,7 +20,7 @@
     <div id="reticle" aria-hidden="true"></div>
     <div id="lockHelp" class="glass">
       <kbd>WASD</kbd>移动 <kbd>Shift</kbd>快跑 <kbd>空格</kbd>跳跃 <kbd>C</kbd>蹲下 <kbd>右键</kbd>放大
-      <kbd>V</kbd>毛坯对比 <kbd>B</kbd>切换装修 <kbd>M</kbd>户型图 <kbd>Esc</kbd>释放鼠标
+      <kbd>V</kbd>毛坯对比 <kbd>B</kbd>切换装修 <kbd>G</kbd>阳台 <kbd>M</kbd>户型图 <kbd>Esc</kbd>释放鼠标
     </div>
     <svg id="dimension" hidden>
       <line />
@@ -47,6 +47,11 @@
         <button id="oak" aria-pressed="true" title="全屋方案 01 · 现代原木 (B)"><i></i>现代原木</button>
         <button id="minimal" aria-pressed="false" title="全屋方案 02 · 现代简约 (B)"><i></i>现代简约</button>
       </div>
+      <div id="balcony" role="group" aria-label="阳台方案 (G)" class="glass" hidden>
+        <button data-mode="open" title="开放阳台 (G)">开放<span>阳台</span></button>
+        <button data-mode="glazed" title="封窗并保留原护栏 (G)">封窗留栏</button>
+        <button data-mode="clear" title="封窗并隐藏护栏，仅供视觉对比 (G)">封窗无栏</button>
+      </div>
       <nav>
         <button class="glass" id="compare"><i data-lucide="columns-2"></i><span>实景对照</span></button>
         <button class="glass circle" id="help" title="操作指南" aria-label="操作指南">
@@ -57,6 +62,7 @@
         </button>
       </nav>
     </header>
+    <span id="guardNote" class="glass" role="status" hidden>无栏仅作预览，拆改前须确认防坠措施和物业要求</span>
     <span id="relocate" class="glass" role="status" hidden>已移至家具旁的空位</span>
     <section id="split" hidden>
       <span class="glass">现场实拍</span><span class="glass">三维模型</span>

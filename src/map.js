@@ -1,3 +1,4 @@
+import { glazingEdges, glazingLine } from './balcony.js'
 import { footprints } from './oak/layout.js'
 import { platformZ, bareOpening, kitchenWindow, bathWindow, bays } from './windows.js'
 import { walls } from './house.js'
@@ -18,7 +19,7 @@ function chain(start, offset, values, vertical = false) {
   return vertical ? '<g transform="rotate(90)">' + str + '</g>' : str
 }
 
-export function plan(id, full = false, scheme = null) {
+export function plan(id, full = false, scheme = null, mode = 'open') {
   const labels = [
     [3.5, -0.57],
     [4.65, 1.87],
@@ -65,7 +66,13 @@ export function plan(id, full = false, scheme = null) {
       ${rect([1.8, 0.7, 3.9, 3], 'fill="#ffffff13"')}
       <path d="M2.02 .99l1.65 1.78m0-1.78L2.02 2.77" stroke="#ffffff70" stroke-width=".06"/>
       <g fill="#faf8f5">${walls.map(({ bounds: [x, , z, X, , Z] }) => rect([x, z, X, Z])).join('')}</g>
-      <path d="M1.5 -1.89H5.3V.69M7.5 -.78h3 M0 9.62H9" fill="none" stroke="#fff" stroke-width=".105"/>
+      <path d="M1.5 -1.89H5.3V.69M7.5 -.78h3 ${scheme && mode === 'clear' ? '' : 'M0 9.62H9'}" fill="none" stroke="#fff" stroke-width=".105"/>
+      ${
+        scheme && mode !== 'open'
+          ? `<path d="M.1 ${glazingLine}H8.9" stroke="#b9d7e4" stroke-width=".14"/>
+      <path d="${glazingEdges.map((x) => 'M' + x + ' 9.57v.24').join(' ')}" stroke="#2c3438" stroke-width=".064"/>`
+          : ''
+      }
       <path d="${windows}" stroke="#b9d7e4" stroke-width=".13"/>
       <path d="M${bareOpening[0]} ${platformZ}H${bareOpening[1]}" ${scheme ? 'stroke="#b9d7e4" stroke-width=".13"' : 'stroke="#fff" stroke-dasharray=".1 .07" stroke-width=".07"'}/>
       <path d="M9 7.4h6.9M10.54 0H15.9" stroke="#fff9" stroke-width=".054"/>

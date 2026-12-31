@@ -147,6 +147,22 @@ for group in metadata['groups']:
                 uv *= {3:.45,4:.76,5:2.18,6:1.34}[tag[0]]
             coords = uv[tris[index:index+length]-start].astype(np.float32)
             mesh.uv_layers.new().data.foreach_set('uv',coords.ravel())
+# Optional balcony glazing is independent of the original guard and structure.
+windows = collection('14 Balcony • 阳台封窗', scene.collection, not minimal)
+windows.hide_render = not minimal
+finish = {'frame':'graphite', 'sash':'charcoal' if minimal else 'graphite',
+          'seal':'black', 'glass':'splash'}
+for part in metadata['enclosure']:
+    x,y,z,X,Y,Z = part['bounds']
+    bpy.ops.mesh.primitive_cube_add(size=1, location=((x+X)/2, -(z+Z)/2, (y+Y)/2))
+    obj = bpy.context.object
+    obj.dimensions = (X-x, Z-z, Y-y)
+    obj.name = 'Balcony / ' + part['mat']
+    obj.data.materials.append(materials[finish[part['mat']]])
+    for c in list(obj.users_collection):
+        c.objects.unlink(obj)
+    windows.objects.link(obj)
+
 labels = ('Landing','Entry','Living','Balcony','Kitchen','Guest','Single','Platform',
           'Hall','Study','Bath','Main','Ensuite')
 views = list(zip(labels, metadata['views'], strict=True))

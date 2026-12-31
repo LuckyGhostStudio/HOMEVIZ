@@ -5,6 +5,7 @@ import { ground } from '../src/motion.js'
 import { interior } from '../src/oak/index.js'
 import { minimalPalette } from '../src/minimal/palette.js'
 import { swatch, finishes as oakPalette } from '../src/oak/materials.js'
+import { enclosure } from '../src/balcony.js'
 import { boxes } from '../src/house.js'
 
 const scheme = process.argv[2] ?? 'oak'
@@ -62,6 +63,7 @@ writeFileSync(
   `.generated/${scheme}.json`,
   JSON.stringify({
     groups,
+    enclosure: enclosure(),
     finishes,
     views: Object.values(viewpoints).map(({ x, z, yaw, pitch }) => [
       x,

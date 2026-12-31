@@ -2,14 +2,21 @@
 from mathutils import Vector
 from pathlib import Path
 import bpy
+import sys
 s = bpy.context.scene
 scheme = next((name for name in ('oak', 'minimal')
                if f'12 {name.title()} ceiling' in bpy.data.collections), None)
+mode = sys.argv[sys.argv.index('--')+1] if '--' in sys.argv else 'open'
+if mode not in ('open','glazed','clear'):
+    raise ValueError('Specify open, glazed or clear')
 if scheme:
+    bpy.data.collections['14 Balcony • 阳台封窗'].hide_render = mode == 'open'
     bpy.data.collections[f'12 {scheme.title()} ceiling'].hide_render = True
 for tag in ('07 Ceiling','03 Beams','08 Cameras','10 Context'):
     bpy.data.collections[tag].hide_render = True
 for o in s.objects:
+    if scheme and mode == 'clear' and o.name.startswith(('rail ', 'bolt ')) and o.location.y < -9.55:
+        o.hide_render = True
     if o.type=="MESH" and o.location.z>2.50:
         o.hide_render=True
     if o.name.startswith('Conduit') and o.dimensions.z>4:
@@ -45,5 +52,8 @@ s.render.resolution_y=1580
 s.render.resolution_percentage=100
 s.cycles.samples=16 if scheme else 28
 s.cycles.max_bounces=4
-s.render.filepath=str(Path(__file__).resolve().parents[1]/'.generated'/(f'{scheme}-cutaway.png' if scheme else 'cutaway.png'))
+prefix = f'{scheme}-' if scheme else ''
+if scheme and mode != 'open':
+    prefix += f'{mode}-'
+s.render.filepath=str(Path(__file__).resolve().parents[1]/'.generated'/f'{prefix}cutaway.png')
 bpy.ops.render.render(write_still=True)

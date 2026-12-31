@@ -1,3 +1,5 @@
+import { isBalconyRail } from './balcony.js'
+import { balconyWindows } from './glazing.js'
 import { boxes, pipes, wraps } from './house.js'
 import { loadInteriors } from './oak/render.js'
 import { filmMesh } from './guard.js'
@@ -33,7 +35,7 @@ const types = [
   'gasket',
   'valve',
 ]
-function buildShell(glazing) {
+function buildShell(glazing, guard = false) {
   const points = [],
     normals = [],
     uv = [],
@@ -41,7 +43,7 @@ function buildShell(glazing) {
     beams = [],
     indices = []
   for (const f of faces) {
-    if ((f.mat === 'glass') !== glazing) continue
+    if ((f.mat === 'glass') !== glazing || isBalconyRail(f) !== guard) continue
     const { axis, u, v, bounds, sign } = f
     if (hiddenEnd(f)) continue
     const offset = points.length / 3
@@ -154,20 +156,35 @@ export async function createView(canvas) {
   })
   const shell = new T.Mesh(buildShell(false), opaque)
   scene.add(shell, new T.Mesh(plumbing(), opaque), new T.Mesh(buildShell(true), glass))
+  const rail = new T.Mesh(buildShell(false, true), opaque)
   const film = protectionFilm(uniforms.brightness)
   const getInterior = await loadInteriors(loader, uniforms)
   let interior = null
   scene.add(film)
   const targets = [shell, scene.children[1]]
-  function furnish(scheme) {
+  const balcony = balconyWindows(uniforms.brightness)
+  function furnish(scheme, mode = 'open') {
+    scene.remove(rail, balcony.trim, ...balcony.meshes)
     if (interior) scene.remove(interior)
     uniforms.finished.value = !!scheme
     film.visible = !scheme
     targets.length = 2
+    if (!scheme || mode !== 'clear') {
+      scene.add(rail)
+      targets.push(rail)
+    } else {
+      scene.add(balcony.trim)
+      targets.push(balcony.trim)
+    }
     interior = scheme ? getInterior(scheme) : null
     if (interior) {
       scene.add(interior)
       targets.push(...interior.children.filter((mesh) => !mesh.isReflector))
+      if (mode !== 'open') {
+        balcony.prepare(renderer, scene, interior, skybox)
+        scene.add(...balcony.meshes)
+        targets.push(...balcony.meshes)
+      }
     }
   }
   const skybox = new T.Mesh(

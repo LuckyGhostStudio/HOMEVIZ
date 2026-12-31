@@ -85,9 +85,13 @@ test('only sustained missed frames reduce rendering scale, idle restores detail'
   for (let i = 0; i < 32; i++) scale(2000 + i * 35, true)
   near(scale(3120, true), 0.6)
   near(scale(3140, false), 0.6)
-  near(scale(3500, false), 1)
-  for (let i = 0; i < 250; i++) scale(3600 + i * 16, true)
-  near(scale(7600, true), 1)
+  near(scale(3500, false), 0.6)
+  near(scale(4200, false), 1)
+  // A single redraw or one small mouse nudge doesn't lose sharpness.
+  near(scale(4300, true), 1)
+  near(scale(4320, false), 1)
+  for (let i = 0; i < 250; i++) scale(4600 + i * 16, true)
+  near(scale(8600, true), 1)
 })
 
 test('jump trajectory and landing are consistent at 30–144 Hz, including mid-air presses', () => {
@@ -123,7 +127,12 @@ test('sprint jump crosses a lowered threshold and stops at the balcony curb', ()
     const pos = { x: 5, z, level: ground(5, z), heading: Math.PI }
     const walk = createWalker()
     for (let i = 0; i < 36; i++) {
-      walk.advance(pos, { ...ahead, fast: true, jump: i === 0 }, { ...defaults, effects: false }, 1 / 60)
+      walk.advance(
+        pos,
+        { ...ahead, fast: true, jump: i === 0 },
+        { ...defaults, effects: false },
+        1 / 60,
+      )
       assert.ok(clear(pos.x, pos.z))
       assert.ok(pos.z < 9.35)
       assert.equal(walk.eyeOffset, 0)
