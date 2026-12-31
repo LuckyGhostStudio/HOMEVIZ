@@ -3,6 +3,9 @@ import math
 import os
 import re
 import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from shutil import copyfileobj
+from threading import Thread
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -12,19 +15,34 @@ errors = []
 
 
 def open_offline(page):
-    # Supply only the file bytes. Fail on any external asset request.
+    # Stream the single document on loopback. Routing a large base64 payload
+    # through the automation protocol can time out before Chromium sees it.
+    class Document(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/html;charset=UTF-8')
+            self.send_header('Content-Length', str(offline_file.stat().st_size))
+            self.end_headers()
+            with offline_file.open('rb') as source:
+                copyfileobj(source, self.wfile)
+
+    with ThreadingHTTPServer(('127.0.0.1', 0), Document) as server:
+        target = f'http://127.0.0.1:{server.server_port}/'
+
+        def resource(route):
+            if route.request.url == target and route.request.is_navigation_request():
+                route.continue_()
+            else:
+                errors.append('Unexpected request in offline build: ' + route.request.url[:120])
+                route.abort()
+
+        page.route('**/*', resource)
+        Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            page.goto(target, timeout=120000)
+        finally:
+            server.shutdown()
     page.context.set_offline(True)
-    target = 'https://homeviz.invalid/'
-
-    def resource(route):
-        if route.request.url == target and route.request.is_navigation_request():
-            route.fulfill(path=offline_file, content_type='text/html')
-        else:
-            errors.append('Unexpected request in offline build: ' + route.request.url[:120])
-            route.abort()
-
-    page.route('**/*', resource)
-    page.goto(target, timeout=40000)
     assert page.evaluate('document.characterSet') == 'UTF-8'
 
 
@@ -133,6 +151,15 @@ with sync_playwright() as p:
         preview.context.close()
         print('PASS static offline preview without scripts', flush=True)
     page = visit(browser, 1280, 760)
+    if offline_file:
+        page.keyboard.press('p')
+        page.wait_for_function("document.querySelector('#station').textContent.includes('客餐厅')")
+        page.keyboard.press('ArrowRight')
+        page.wait_for_function("document.querySelector('#station').textContent.includes('大阳台')")
+        page.keyboard.press('Escape')
+        page.wait_for_selector('#tourBack', state='hidden')
+        assert not errors, errors
+        print('PASS embedded panoramas with the server stopped', flush=True)
     initial = marker()
     assert page.get_attribute('#oak','aria-pressed') == 'true'
     page.click('#bare')
