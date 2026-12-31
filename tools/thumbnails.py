@@ -1,6 +1,7 @@
 """With Vite running locally, capture clean room previews using the live model."""
 from pathlib import Path
 import os
+import itertools
 from playwright.sync_api import sync_playwright
 
 output=Path(__file__).resolve().parents[1]/'.generated/rooms'
@@ -12,9 +13,10 @@ with sync_playwright() as p:
     page.goto('http://localhost:5173/')
     page.wait_for_selector('#loader',state='hidden')
     page.add_style_tag(content='body>*:not(canvas,dialog,#loader){opacity:0!important}')
-    for prefix,i in [("oak-",n) for n in range(13)]+[("",n) for n in range(13)]:
-        if not prefix and i==0:
-            page.click('#bare')
+    for scheme,i in itertools.product(('oak','minimal','bare'),range(13)):
+        prefix=scheme+'-' if scheme!='bare' else ''
+        if i==0:
+            page.click('#'+scheme)
         page.click('#switch')
         button=page.locator(f'#gallery button[data-id="{i}"]')
         name=button.inner_text()

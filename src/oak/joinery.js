@@ -1,3 +1,4 @@
+import { relief } from '../minimal/details.js'
 // Coordinate convention for freestanding joinery: origin at the wall,
 // +x projects into the room and +z runs along the face.
 import { PI, sin, cos, tau } from './model.js'
@@ -102,6 +103,7 @@ export function joinery(s) {
   }
   // Textile reliefs with oak surrounds, staggered semi-circular sun and hills.
   function art(x, y, z, yaw, w, h, variant = 0) {
+    if (s.minimal) return relief(s, x, y, z, yaw, w, h, variant)
     at(x, y, z, yaw, () => {
       box('walnut', 0.024, 0, 0, 0.039, h, w, 0.003, 5)
       box('paper', 0.044, 0, 0, 0.008, h - 0.033, w - 0.033, 0, 6)
@@ -140,6 +142,12 @@ export function joinery(s) {
   function pendant(x, z, bottom, h, r = 0.108) {
     rod('walnut', [x, h - 0.028, z], [x, h, z], 0.057, 0.057, 20)
     rod('graphite', [x, bottom + r, z], [x, h - 0.021, z], 0.0035)
+    if (s.minimal) {
+      rod('graphite', [x, bottom + 0.164, z], [x, bottom + 0.342, z], 0.032, 0.032, 26)
+      rod('bulb', [x, bottom + 0.032, z], [x, bottom + 0.17, z], 0.025, 0.025, 24)
+      rod('graphite', [x, bottom + 0.024, z], [x, bottom + 0.038, z], 0.027, 0.027, 24)
+      return
+    }
     rod('brass', [x, bottom + r * 1.94, z], [x, bottom + 2 * r + 0.074, z], 0.022, 0.022, 18)
     oval('lantern', x, bottom + r, z, r * 2, r * 2, r * 2, [0, 0, 0], 28)
   }

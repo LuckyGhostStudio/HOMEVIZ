@@ -48,4 +48,5 @@ export const finishes = {
   bulb: ['fff5cd', 12, 7],
   lantern: ['ffedca', 13, 1.8],
 }
-export const swatch = (m) => finishes[m][0].match(/../g).map((c) => parseInt(c, 16))
+export const swatch = (m, palette = finishes) =>
+  palette[m][0].match(/../g).map((c) => parseInt(c, 16))

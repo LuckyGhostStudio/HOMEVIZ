@@ -1,5 +1,5 @@
 import { boxes, pipes, wraps } from './house.js'
-import { createInterior } from './oak/render.js'
+import { loadInteriors } from './oak/render.js'
 import { filmMesh } from './guard.js'
 import { createResolutionController } from './resolution.js'
 import * as T from 'three'
@@ -155,17 +155,21 @@ export async function createView(canvas) {
   const shell = new T.Mesh(buildShell(false), opaque)
   scene.add(shell, new T.Mesh(plumbing(), opaque), new T.Mesh(buildShell(true), glass))
   const film = protectionFilm(uniforms.brightness)
-  const interior = await createInterior(loader, uniforms)
-  scene.add(film, interior)
+  const getInterior = await loadInteriors(loader, uniforms)
+  let interior = null
+  scene.add(film)
   const targets = [shell, scene.children[1]]
-  function furnish(enabled) {
-    uniforms.finished.value = enabled
-    interior.visible = enabled
-    film.visible = !enabled
+  function furnish(scheme) {
+    if (interior) scene.remove(interior)
+    uniforms.finished.value = !!scheme
+    film.visible = !scheme
     targets.length = 2
-    if (enabled) targets.push(...interior.children.filter((mesh) => !mesh.isReflector))
+    interior = scheme ? getInterior(scheme) : null
+    if (interior) {
+      scene.add(interior)
+      targets.push(...interior.children.filter((mesh) => !mesh.isReflector))
+    }
   }
-  furnish(false)
   const skybox = new T.Mesh(
     new T.SphereGeometry(65, 40, 24),
     new T.ShaderMaterial({
@@ -219,7 +223,7 @@ export async function createView(canvas) {
     camera.rotation.set(pos.pitch, -pos.heading, 0, 'YXZ')
     camera.position.set(pos.x, pos.level + eye, pos.z)
     skybox.position.copy(camera.position)
-    interior.userData.prepare(camera)
+    interior?.userData.prepare(camera)
     renderer.render(scene, camera)
     if (split > 0) {
       renderer.setScissorTest(true)

@@ -25,6 +25,7 @@ import {
 import { bindControls } from './controls.js'
 import { createView } from './view.js'
 import plate from './assets/cutaway.webp'
+import minimalPlate from './assets/minimal-cutaway.webp'
 import oakPlate from './assets/oak-cutaway.webp'
 import { plan } from './map.js'
 import { spawn, ground, setLayout } from './motion.js'
@@ -75,8 +76,20 @@ try {
   loader.querySelector('p').textContent = '无法载入场景，请使用支持 WebGL 2 的浏览器并开启硬件加速'
   throw e
 }
-const pos = spawn(2, true)
-view.furnish(true)
+const schemeNames = { oak: '现代原木', minimal: '现代简约' }
+const initialStyle = new URLSearchParams(location.search).get('style')
+let lastDesign =
+  initialStyle === 'minimal' || (initialStyle !== 'oak' && location.protocol === 'file:')
+    ? 'minimal'
+    : 'oak'
+const pos = spawn(2, initialStyle === 'bare' ? null : lastDesign)
+function showLayout() {
+  view.furnish(pos.scheme)
+  for (const tab of document.querySelectorAll('#themes button')) {
+    tab.setAttribute('aria-pressed', String(tab.id === (pos.scheme || 'bare')))
+  }
+}
+showLayout()
 const walker = createWalker()
 const defaults = {
   eye: 1.6,
@@ -108,7 +121,7 @@ function rememberControls() {
 }
 let dirty = true,
   current = -1,
-  mapFurnished = false,
+  mapScheme = null,
   measuring = false,
   comparing = false,
   split = 0.5,
@@ -119,31 +132,35 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const deg = Math.PI / 180
 
 let relocateTimer
-function applyLayout(on) {
-  if (comparing || on === pos.furnished) return
+function applyLayout(scheme) {
+  if (comparing || scheme === pos.scheme) return
+  if (scheme) lastDesign = scheme
   points.length = 0
-  const moved = setLayout(pos, on)
+  const moved = setLayout(pos, scheme)
   if (moved) controls.clearInput()
-  view.furnish(on)
-  $('#bare').setAttribute('aria-pressed', String(!on))
-  $('#oak').setAttribute('aria-pressed', String(on))
+  showLayout()
+  if (location.protocol.startsWith('http')) {
+    const url = new URL(location.href)
+    url.searchParams.set('style', scheme || 'bare')
+    history.replaceState(null, '', url)
+  }
   clearTimeout(relocateTimer)
   $('#relocate').hidden = !moved
   if (moved) relocateTimer = setTimeout(() => ($('#relocate').hidden = true), 1800)
   banner()
   dirty = true
 }
-$('#bare').onclick = () => applyLayout(false)
-$('#oak').onclick = () => applyLayout(true)
+$('#bare').onclick = () => applyLayout(null)
+for (const scheme of Object.keys(schemeNames)) $('#' + scheme).onclick = () => applyLayout(scheme)
 
 function updateMap() {
   const id = comparing ? station : roomAt(pos.x, pos.z).id
-  const furnished = pos.furnished && !comparing
-  if (id !== current || mapFurnished !== furnished) {
-    mapFurnished = furnished
+  const scheme = comparing ? null : pos.scheme
+  if (id !== current || mapScheme !== scheme) {
+    mapScheme = scheme
     current = id
     $('#current').textContent = rooms[id].name
-    $('#map').innerHTML = plan(id, false, furnished)
+    $('#map').innerHTML = plan(id, false, scheme)
   }
   for (const el of document.querySelectorAll('.locator')) {
     el.setAttribute('transform', `translate(${pos.x} ${pos.z}) rotate(${pos.heading / deg})`)
@@ -156,7 +173,7 @@ function goToRoom(id) {
     return
   }
   controls.clearInput()
-  Object.assign(pos, spawn(id, pos.furnished))
+  Object.assign(pos, spawn(id, pos.scheme))
   points.length = 0
   banner()
   dirty = true
@@ -236,7 +253,7 @@ const hotspots = rooms.map(({ name, id }) => {
   const original = new Vector3(x, ground(x, z) + 0.095, z)
   const fitted = {
     2: [4.902, 0.095, 5.26],
-    3: [5.19, 1.26, 8.26],
+    3: [4.66, 1.1, 8.2],
     4: [1.3, 1.2, 5.5],
     5: [11.09, 0.13, 2.31],
     6: [9.73, 0.13, 2.33],
@@ -254,7 +271,7 @@ function showHotspots() {
   for (const { id, btn, original, design } of hotspots) {
     btn.hidden = true
     if (!options.pins || comparing || measuring || current === id) continue
-    const point = pos.furnished ? design : original
+    const point = pos.scheme ? design : original
     const p = point.clone().project(view.camera)
     if (Math.abs(p.x) > 0.89 || p.y < -0.53 || p.y > 0.56 || p.z >= 1 || p.z <= 0) continue
     const delta = point.clone().sub(view.camera.position)
@@ -317,7 +334,7 @@ function toggleCompare(on) {
   }
   controls.release()
   comparing = on
-  view.furnish(!on && pos.furnished)
+  view.furnish(!on && pos.scheme)
   $('#themes').hidden = on
   setMeasure(false)
   $('#compare').classList.toggle('active', on)
@@ -358,16 +375,17 @@ function reset() {
 function openDialog(kind) {
   controls.release()
   modal.className = kind
-  const styled = pos.furnished && !comparing
+  const styled = comparing ? null : pos.scheme
   $('h2').textContent = {
     switch: '切换房间',
     plan: '户型图',
     help: '漫游指南',
     settings: '漫游设置',
-    overview: styled ? '现代原木 · 三维俯瞰' : '毛坯 · 三维俯瞰',
+    overview: (schemeNames[styled] || '毛坯') + ' · 三维俯瞰',
   }[kind]
   if (kind === 'switch') {
-    const thumbnail = (id) => thumbnails['./assets/rooms/' + (styled ? 'oak-' : '') + id + '.webp']
+    const thumbnail = (id) =>
+      thumbnails['./assets/rooms/' + (styled ? styled + '-' : '') + id + '.webp']
     panel.innerHTML =
       '<div id="gallery">' +
       rooms
@@ -384,7 +402,7 @@ function openDialog(kind) {
     $('#showPlate').onclick = () => openDialog('overview')
     updateMap()
   } else if (kind === 'overview') {
-    panel.innerHTML = `<img class="plate" src="${styled ? oakPlate : plate}" alt="银河中南里户型去顶俯瞰"><button id="showPlan">打开户型图选择房间</button>`
+    panel.innerHTML = `<img class="plate" src="${styled === 'minimal' ? minimalPlate : styled ? oakPlate : plate}" alt="银河中南里户型去顶俯瞰"><button id="showPlan">打开户型图选择房间</button>`
     $('#showPlan').onclick = () => openDialog('plan')
   } else if (kind === 'settings') {
     panel.innerHTML =
@@ -420,8 +438,9 @@ function openDialog(kind) {
   } else {
     panel.innerHTML = `
       <p>宜昌银河中南里 · 135-1 户型<br>约 135.29 m² 建筑面积 · 四室两厅两卫</p>
-      <h3>现代原木 · 全屋方案 01</h3>
-      <p>北次卧为双人客房，北次卧 2 为单人房，南次卧为带沙发床的书房。主卧经衣帽区进入主卫。点顶部方案或按 V 原地切换毛坯与原木，遇到家具会自动调整站位。</p>
+      <h3>全屋方案对比</h3>
+      <p>北次卧为双人客房，北次卧 2 为单人房，南次卧为带沙发床的书房。主卧经衣帽区进入主卫。点顶部方案切换。电脑按 B 对比两套装修，按 V 在毛坯与刚看的装修之间切换。遇到家具时站位会自动调整。</p>
+      <p>现代原木以橡木和暖色织物为主。现代简约采用浅灰石材、暖白柜门和深色细框，客房改用 1.20 米床，阳台改为双人长椅。分享当前网址可以直接打开所选方案。</p>
       <h3>移动与观察</h3>
       <p>电脑上单击画面后，直接移动鼠标转头。用 WASD 或方向键移动，按空格跳跃，按住 Shift 快跑、C 蹲下、鼠标右键放大观察。Esc 释放鼠标。也可以按住鼠标拖动画面环视。</p>
       <p>手机上用左下摇杆走路，同时在右侧滑动转头。轻推慢走，向上推过摇杆外圈快跑，点右下角「跳跃」起跳。可在设置中调整转头灵敏度。</p>
@@ -476,7 +495,7 @@ const controls = bindControls({
   start: $('#startLook'),
   stop() {
     walker.reset()
-    if (!comparing) pos.level = ground(pos.x, pos.z, pos.furnished)
+    if (!comparing) pos.level = ground(pos.x, pos.z, pos.scheme)
     document.body.classList.remove('airborne')
     dirty = true
   },
@@ -505,7 +524,8 @@ const controls = bindControls({
 })
 window.addEventListener('keydown', (e) => {
   if (modal.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
-  if (e.code === 'KeyV') applyLayout(!pos.furnished)
+  if (e.code === 'KeyV') applyLayout(pos.scheme ? null : lastDesign)
+  if (e.code === 'KeyB') applyLayout(lastDesign === 'minimal' ? 'oak' : 'minimal')
   if (e.code === 'KeyM') openDialog('plan')
   if (e.code === 'KeyR') reset()
   if (e.code === 'Escape') {

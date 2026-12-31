@@ -1,4 +1,4 @@
-import { furniture } from './oak/layout.js'
+import { footprints } from './oak/layout.js'
 import { platformZ, bareOpening, kitchenWindow, bathWindow, bays } from './windows.js'
 import { walls } from './house.js'
 import { rooms, mainPassage } from './places.js'
@@ -18,7 +18,7 @@ function chain(start, offset, values, vertical = false) {
   return vertical ? '<g transform="rotate(90)">' + str + '</g>' : str
 }
 
-export function plan(id, full = false, furnished = false) {
+export function plan(id, full = false, scheme = null) {
   const labels = [
     [3.5, -0.57],
     [4.65, 1.87],
@@ -67,10 +67,10 @@ export function plan(id, full = false, furnished = false) {
       <g fill="#faf8f5">${walls.map(({ bounds: [x, , z, X, , Z] }) => rect([x, z, X, Z])).join('')}</g>
       <path d="M1.5 -1.89H5.3V.69M7.5 -.78h3 M0 9.62H9" fill="none" stroke="#fff" stroke-width=".105"/>
       <path d="${windows}" stroke="#b9d7e4" stroke-width=".13"/>
-      <path d="M${bareOpening[0]} ${platformZ}H${bareOpening[1]}" ${furnished ? 'stroke="#b9d7e4" stroke-width=".13"' : 'stroke="#fff" stroke-dasharray=".1 .07" stroke-width=".07"'}/>
+      <path d="M${bareOpening[0]} ${platformZ}H${bareOpening[1]}" ${scheme ? 'stroke="#b9d7e4" stroke-width=".13"' : 'stroke="#fff" stroke-dasharray=".1 .07" stroke-width=".07"'}/>
       <path d="M9 7.4h6.9M10.54 0H15.9" stroke="#fff9" stroke-width=".054"/>
       ${dimensions}
-      ${furnished ? '<g fill="#ffdbad44" stroke="#ffe5beac" stroke-width=".038">' + furniture.map((r) => rect(r, 'rx=".063"')).join('') + '</g>' : ''}
+      ${scheme ? '<g fill="#ffdbad44" stroke="#ffe5beac" stroke-width=".038">' + footprints[scheme].map((r) => rect(r, 'rx=".063"')).join('') + '</g>' : ''}
       ${names}
       <g class="locator">
         <path d="M0 0l-1.55 -2.3Q0 -3.4 1.55 -2.3Z" fill="#ff914c" opacity=".47"/>

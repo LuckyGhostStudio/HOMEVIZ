@@ -84,6 +84,25 @@ void main(){
     base*=1.-(m==18?.23:.119)*max(line(q.x,scale.x,.0011),line(q.y,scale.y,.0011));
     if(m==18)base*=.87+.14*sin(130.9*q.x);
     shine+=.062*grazing;
+  }else if(m>=19&&m<=21){
+    // Broad honed stone, a more directional cut on the travertine pieces.
+    vec2 st=m==20?uv*vec2(.33,3.18):uv*.56;
+    float grain=texture2D(grit,st*.89).r-.477;
+    float cloud=texture2D(skim,st).r-.536;
+    float mineral=texture2D(dust,st*.38).g-.351;
+    base*=1.+.18*grain+.21*cloud+.091*mineral;
+    if(m==20)base*=1.+.21*cloud+.27*grain+.027*sin(st.y*35.+2.*mineral);
+    if(m==21){
+      vec2 q=uv-vec2(.3,.15);
+      base*=1.-.14*max(line(q.x,1.20,.0012),line(q.y,a.y>.68?1.20:.6,.0012));
+    }
+    shine+=.061*grazing+.028*pow(max(R.y,0.),4.);
+  }else if(m==22){
+    // Muted reflection of the tall balcony opening in the smoked display.
+    float k=max(R.z,.001);
+    vec2 q=p.xy+R.xy*(7.3-p.z)/k;
+    float window=(1.-smoothstep(.85,1.67,abs(q.x-5.46)))*(1.-smoothstep(1.9,2.55,q.y))*step(0.,R.z);
+    shine+=vec3(.037+.068*grazing+.032*R.y)+vec3(.055,.07,.082)*window;
   }else if(m==12){
     gl_FragColor=vec4(base*vec3(1.2,1.11,1.),1.);return;
   }else if(m==13){

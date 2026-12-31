@@ -1,6 +1,7 @@
 """Load the generated shell, add editable furniture and save a separate study."""
 from pathlib import Path
 import json
+import sys
 import math
 import struct
 import bpy
@@ -10,8 +11,13 @@ from mathutils import Vector
 root = Path(__file__).resolve().parents[1]
 out = root / '.generated'
 scene = bpy.context.scene
-metadata = json.loads((out / 'oak.json').read_text())
-with open(out / 'oak.bin', 'rb') as file:
+scheme = sys.argv[sys.argv.index('--')+1] if '--' in sys.argv else 'oak'
+if scheme not in ('oak','minimal'):
+    raise ValueError('Specify oak or minimal')
+minimal = scheme == 'minimal'
+title = scheme.title()
+metadata = json.loads((out / f'{scheme}.json').read_text())
+with open(out / f'{scheme}.bin', 'rb') as file:
     count, total, indices = struct.unpack('<III', file.read(12))
     verts = np.fromfile(file, dtype='<f4', count=10*total).reshape((-1, 10))
     tris = np.fromfile(file, dtype='<u4', count=indices)
@@ -22,8 +28,8 @@ def collection(name, parent, hidden=False):
     result.hide_viewport = hidden
     return result
 
-design = collection('11 Modern oak • 现代原木', scene.collection)
-high = collection('12 Oak ceiling', scene.collection, True)
+design = collection('11 Minimal • 现代简约' if minimal else '11 Modern oak • 现代原木', scene.collection)
+high = collection(f'12 {title} ceiling', scene.collection, True)
 film = collection('13 Protection film • 毛坯保护膜', scene.collection, True)
 film.hide_render = True
 for ob in list(scene.objects):
@@ -54,14 +60,26 @@ materials = {}
 for name, spec in metadata['finishes'].items():
     rgb = tuple((c/255)**2.2 for c in bytes.fromhex(spec[0]))
     tag = spec[1] if len(spec)>1 else 0
-    mat = bpy.data.materials.new('Oak / '+name)
+    mat = bpy.data.materials.new(f'{title} / {name}')
     materials[name] = mat
     mat.diffuse_color = (*rgb, 1.)
     mat.use_nodes = True
     nt = mat.node_tree
     shader = nt.nodes.get('Principled BSDF')
     shader.inputs['Base Color'].default_value = mat.diffuse_color
-    shader.inputs['Roughness'].default_value = .19 if tag in (9,10,11,14) else .63
+    shader.inputs['Roughness'].default_value = .19 if tag in (9,10,11,14,22) else .63
+    if tag in (19,20,21):
+        shader.inputs['Roughness'].default_value = .36
+        noise = nt.nodes.new('ShaderNodeTexNoise')
+        noise.location = (-650,200)
+        noise.inputs['Scale'].default_value = 14 if tag==20 else 5
+        noise.inputs['Detail'].default_value = 5
+        ramp = nt.nodes.new('ShaderNodeValToRGB')
+        ramp.location = (-370,200)
+        for stop,scale in zip(ramp.color_ramp.elements,(.79,1.18)):
+            stop.color = (*[v*scale for v in rgb],1.)
+        nt.links.new(noise.outputs['Fac'],ramp.inputs['Fac'])
+        nt.links.new(ramp.outputs[0],shader.inputs['Base Color'])
     if tag==10:
         shader.inputs['Metallic'].default_value = .81
     if tag==15:
@@ -134,7 +152,7 @@ labels = ('Landing','Entry','Living','Balcony','Kitchen','Guest','Single','Platf
 views = list(zip(labels, metadata['views'], strict=True))
 views.append(('Dining', (5.047,4.141,228,-10,0)))
 for label, (x,z,angle,pitch,level) in views:
-    camera = bpy.data.cameras.new('Oak • '+label)
+    camera = bpy.data.cameras.new(f'{title} • {label}')
     camera.lens = 16
     camera.clip_start = .025
     ob = bpy.data.objects.new(camera.name,camera)
@@ -149,14 +167,14 @@ for x,z,h,energy in [(3.43,5.33,1.55,36),(5.3,4,2.53,30),(7.56,5.41,2.57,55),
                      (4.74,1.8,2.33,24),(6.39,2.07,2.28,34),(10.6,3.641,2.29,27),
                      (14.02,5.31,2.53,49),(14.68,2.3,2.23,18),(14.64,.78,2.32,34),
                      (11.44,2.03,2.53,37),(9.03,1.72,2.53,31),(10.48,5.81,2.53,44)]:
-    light = bpy.data.lights.new('Oak fill',type='AREA')
+    light = bpy.data.lights.new(f'{title} fill',type='AREA')
     light.energy = energy
-    light.color = (1,.816,.624)
+    light.color = (1,.89,.752) if minimal else (1,.816,.624)
     light.size = .6
-    lamp = bpy.data.objects.new('Oak fill',light)
+    lamp = bpy.data.objects.new(f'{title} fill',light)
     high.objects.link(lamp)
     lamp.location = (x,-z,h)
 scene.view_settings.exposure = .53
 scene.cycles.samples = 48
 bpy.ops.file.pack_all()
-bpy.ops.wm.save_as_mainfile(filepath=str(out/'HOMEVIZ-oak.blend'),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(out/f'HOMEVIZ-{scheme}.blend'),compress=True)

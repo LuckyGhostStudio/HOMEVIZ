@@ -2,9 +2,9 @@ import { tau, sin } from './model.js'
 
 // Thin interior faces sit inside the surveyed rooms. The original shell remains
 // intact behind them, including all beams, service pipes, windows and thresholds.
-export function architecture({ section, panel, box, rod, drape }) {
+export function architecture({ section, panel, box, rod, drape, minimal }) {
   section('01 • 客餐厅 / 墙顶地')
-  panel('plank', 5.4, 0.003, 5.2, 7.2, 4.4, 'y+', 38)
+  panel(minimal ? 'tile' : 'plank', 5.4, 0.003, 5.2, 7.2, 4.4, 'y+', 38)
   panel('chalk', 5.4, 2.705, 5.2, 7, 4.2, 'y-', 20)
   function east(x, a, b, dir, lo = 0, hi = 2.71, m = 'chalk') {
     const t = dir * 0.005

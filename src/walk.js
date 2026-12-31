@@ -68,12 +68,12 @@ export function createWalker() {
     const animated = effects && !focus && !crouch
     // Integrate feet in world coordinates, so crossing onto the balcony
     // or a recessed bathroom floor changes the landing, not the trajectory.
-    const floor = ground(pos.x, pos.z, pos.furnished)
+    const floor = ground(pos.x, pos.z, pos.scheme)
     let level = pos.level
     if (airborne) {
       level += (vertical - (gravity * dt) / 2) * dt
       vertical -= gravity * dt
-      const limit = ceiling(pos.x, pos.z, pos.furnished) - eye - crown
+      const limit = ceiling(pos.x, pos.z, pos.scheme) - eye - crown
       if (level > limit) {
         level = limit
         vertical = Math.min(0, vertical)

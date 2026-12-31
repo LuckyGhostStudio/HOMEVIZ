@@ -1,3 +1,4 @@
+import { terrace } from '../minimal/details.js'
 import { PI } from './model.js'
 import { details } from './details.js'
 
@@ -16,6 +17,10 @@ export function utility(s) {
   panel('glass', 0.728, 1.591, 4.179, 0.112, 0.259, 'x+', 32)
   for (let i = 0; i < 3; i++) box('light', 0.73, 1.658 - 0.022 * i, 4.18, 0.003, 0.003, 0.027)
   section('31 • 烹饪 / 备餐 / 洗涤')
+  if (s.minimal) {
+    box('travertine', 0.131, 1.179, 5.918, 0.038, 0.689, 2.769, 0, 18)
+    for (const z of [5.627, 6.755]) box('black', 0.154, 1.162, z, 0.009, 0.079, 0.172, 0.004)
+  }
   box('walnut', 0.365, 0.406, 5.352, 0.518, 0.804, 1.64)
   box('walnut', 0.365, 0.315, 6.736, 0.518, 0.622, 1.128)
   box('graphite', 0.674, 0.463, 5.916, 0.018, 0.74, 2.768)
@@ -109,6 +114,9 @@ export function utility(s) {
   }
   for (const z of [8.331, 8.499, 8.667]) pot('stone', 0.304, 1.586, z, 0.069, 0.176)
   plant(0.314, 1.587, 9.135, 0.398, 0.09, 'sand', 4)
+  if (s.minimal)
+    for (let i = 0; i < 4; i++)
+      box('ivory', 0.321, 2.323, 8.046 + i * 0.394, 0.405, 0.581, 0.389, 0.004, 6)
   box('ivory', 0.737, 0.388, 8.88, 0.047, 0.844, 0.642, 0.014, 5)
   for (const [x, r, m] of [
     [0.762, 0.237, 'graphite'],
@@ -125,6 +133,7 @@ export function utility(s) {
   box('stone', 0.473, 0.949, 8.167, 0.365, 0.003, 0.467, 0.001)
   rod('steel', [0.466, 0.948, 8.162], [0.466, 0.955, 8.162], 0.029)
   faucet(0.189, 0.856, 8.167)
+  if (s.minimal) return terrace(s)
   section('41 • 阳台休闲角')
   function lounge(x, z, a) {
     at(x, -0.042, z, a, () => {

@@ -1123,7 +1123,10 @@ input[type='checkbox'] {
   border-radius: 25px;
   pointer-events: none;
 }
-@media (max-width: 1110px) {
+#minimal i {
+  background: linear-gradient(125deg, #e4dfd8 32%, #aca69d 33% 65%, #373a3c 66%);
+}
+@media (max-width: 1230px) {
   #project {
     display: none;
   }
@@ -1168,11 +1171,16 @@ input[type='checkbox'] {
     padding: 0 10px;
   }
 }
-@media (max-width: 365px) {
+@media (max-width: 442px) {
+  #themes i {
+    display: none;
+  }
   #themes button {
     padding: 0 8px;
   }
-  #themes i {
-    display: none;
+}
+@media (max-width: 370px) {
+  #themes button {
+    padding: 0 5px;
   }
 }

@@ -1,18 +1,31 @@
 # HOMEVIZ · 银河中南里 135-1
 
-宜昌银河中南里 135-1 户型的可编辑三维模型。以米为单位，从同一组尺寸生成 Three.js 网页、碰撞体、灯光贴图和 Blender 工程。当前提供全屋毛坯与现代原木两种状态。标签 `shell-v1` 保留原毛坯，`oak-sample` 保留首次客餐厨与阳台样板。
+宜昌银河中南里 135-1 户型的可编辑三维模型。以米为单位，从同一组尺寸生成 Three.js 网页、碰撞体、灯光贴图和 Blender 工程。提供全屋毛坯、现代原木、现代简约三种状态。标签 `shell-v1` 保留原毛坯，`oak-sample` 保留首次客餐厨与阳台样板。
 
-![现代原木全屋去顶俯瞰](src/assets/oak-cutaway.webp)
+[现代简约](https://luckyghoststudio.github.io/HOMEVIZ/?style=minimal) · [现代原木](https://luckyghoststudio.github.io/HOMEVIZ/?style=oak) · [毛坯](https://luckyghoststudio.github.io/HOMEVIZ/?style=bare)
+
+![现代简约全屋去顶俯瞰](src/assets/minimal-cutaway.webp)
 
 [在浏览器里漫游](https://luckyghoststudio.github.io/HOMEVIZ/) · 电脑和手机共用同一个网址，公开版仅含模型。
+
+在线版不带参数时先显示现代原木。直接打开离线 HTML 时先显示现代简约。点击顶部方案按钮或按 B 对比两种装修，按 V 查看毛坯或返回刚看的装修。在线版会更新地址中的 `style` 参数，可直接复制网址分享选中的风格。
+
+切换时保留视角。若站位与新方案的家具重叠，会自动移到同一房间的附近空位。房间缩略图、地图、测距、俯瞰图和碰撞随方案变化。本地实拍对照期间暂时显示毛坯，退出后恢复原方案和站位。
+
+## 现代简约 · 第二套全屋方案
+
+![客餐厅](src/assets/rooms/minimal-2.webp) ![北次卧](src/assets/rooms/minimal-5.webp) ![主卧](src/assets/rooms/minimal-11.webp)
+
+- 客餐厅铺浅灰大砖，搭配暖白柜门、深胡桃木悬柜和细黑色灯具。沙发改为两组低背模块，椭圆餐桌约 1.62 × 0.87 m，四把弧背椅分列两侧。厨房延续单排布局，增加石纹挡水板。
+- 阳台东端改为双人长椅与小圆几，西端家政区增加吊柜。保留阳台和设备平台的栏杆、高差与外墙洞口。
+- 主卧使用分块软包、偏心圆盘壁灯和细筒吊灯。北次卧采用 1.20 × 1.94 m 单人床，床侧至衣柜的模型净距约 0.64 m。北次卧 2 保留床下收纳，南次卧保留沙发床与工作台。
+- 两卫采用横向镜前灯、矩形台盆、深木色悬柜和大规格灰砖。水电与防水条件、设备检修及北次卧 2 拟装窗的限制与第一套相同。
 
 ## 现代原木 · 第一套全屋方案
 
 ![客餐厅](src/assets/rooms/oak-2.webp) ![大阳台](src/assets/rooms/oak-3.webp) ![厨房](src/assets/rooms/oak-4.webp)
 
 ![主卧](src/assets/rooms/oak-11.webp) ![书房](src/assets/rooms/oak-9.webp) ![主卫](src/assets/rooms/oak-12.webp)
-
-进入后从客餐厅开始。点击顶部「毛坯 / 现代原木」或按 V 在当前视角切换。若站位与刚启用的家具重叠，会移到同一房间的附近空位。标记、房间缩略图、地图、测距及碰撞随方案改变。含实拍的本地文件在对照期间自动显示毛坯，退出恢复原方案和站位。
 
 - 客餐厅采用浅橡木地面、暖白墙面、低矮电视柜和三人沙发，搭配 1.61 × 0.85 m 四人桌。收椅时，椅背至沙发背面约 1.08 m。客厅和卧室之间保留横向通道。
 - 厨房保留原有窗和约 2.09 m 宽的开口，沿长墙安排冰箱、灶台、操作台与水槽。柜深约 0.63 m，柜前至对侧墙面约 0.96 m。厨房门、燃气和排烟方案待现场确认。
@@ -129,17 +142,24 @@ mogrify -path src/assets/rooms -format webp -resize 300x -quality 86 .generated/
 
 ### 更新装修方案
 
-`src/oak/` 内的造型以米为单位，`layout.js` 保存碰撞占地和漫游机位。移动家具时也要更新其占地并重跑通行测试。网页将墙地面光照存入二维贴图，小件保留顶点采样。玄关和两卫的镜面只在进入对应空间且镜面位于视野内时绘制实时反射。光照缓存依赖几何的顶点顺序。修改造型、材质反照率或灯光后，需在 Linux 中使用 Embree 4 开发包、OpenMP、g++ 和 ImageMagick 重新生成。日常运行和打包直接读取仓库中的资源。
+`src/oak/` 包含通用造型与第一套家具，`src/minimal/` 包含第二套的独立家具、壁饰和材质。几何均以米为单位，`src/oak/layout.js` 保存两套方案的碰撞占地和漫游机位。移动家具时也要更新其占地并重跑通行测试。网页将墙地面光照存入二维贴图，小件保留顶点采样。玄关和两卫的镜面只在进入对应空间且镜面位于视野内时绘制实时反射。光照缓存依赖几何的顶点顺序。修改造型、材质反照率或灯光后，需在 Linux 中使用 Embree 4 开发包、OpenMP、g++ 和 ImageMagick 重新生成。日常运行和打包直接读取仓库中的资源。
 
 ```sh
+# 第一套
 bash tools/oak.sh 336
 # 如只需要更新 Blender 几何，可用 node tools/oak.mjs 代替上行
 blender -b .generated/HOMEVIZ.blend -t 4 --python-exit-code 1 -P tools/interior.py
 blender -b .generated/HOMEVIZ-oak.blend -t 4 --python-exit-code 1 -P tools/cutaway.py
 convert .generated/oak-cutaway.png -resize 1400x -quality 92 src/assets/oak-cutaway.webp
+
+# 第二套
+bash tools/oak.sh 320 minimal
+blender -b .generated/HOMEVIZ.blend -t 4 --python-exit-code 1 -P tools/interior.py -- minimal
+blender -b .generated/HOMEVIZ-minimal.blend -t 4 --python-exit-code 1 -P tools/cutaway.py
+convert .generated/minimal-cutaway.png -resize 1400x -quality 92 src/assets/minimal-cutaway.webp
 ```
 
-先按上文生成毛坯工程。装修工程另存为 `.generated/HOMEVIZ-oak.blend`，集合 11 为家具与饰面，集合 12 为装修顶面及灯光，集合 13 保留隐藏的护栏保护膜。14 台方案相机包含网页的 13 个站位和一个餐厅视角。Blender 使用独立的 Cycles 材质和灯光，画面与网页有差异。
+先按上文生成毛坯工程。装修工程另存为 `.generated/HOMEVIZ-oak.blend` 和 `.generated/HOMEVIZ-minimal.blend`，集合 11 为家具与饰面，集合 12 为装修顶面及灯光，集合 13 保留隐藏的护栏保护膜。14 台方案相机包含网页的 13 个站位和一个餐厅视角。Blender 使用独立的 Cycles 材质和灯光，画面与网页有差异。
 
 ## 发布到 GitHub Pages
 

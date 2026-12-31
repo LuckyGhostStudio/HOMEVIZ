@@ -1,22 +1,47 @@
 import { mirrorFor, visibility } from './mirrors.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { oak } from './index.js'
-import { swatch, finishes } from './materials.js'
+import { interior } from './index.js'
+import minimalLight from '../assets/minimal-light.webp'
+import { minimalPalette } from '../minimal/palette.js'
+import { swatch, finishes as oakPalette } from './materials.js'
 import oakLight from '../assets/oak-light.webp'
 import wood from '../assets/white_oak_veneer.webp'
 import linen from '../assets/rough_linen.webp'
 import floor from '../assets/laminate_floor_02.webp'
 import fragmentShader from './finish.frag?raw'
 
-export async function createInterior(loader, shared) {
-  const [radiance, oakMap, woven, boards] = await Promise.all(
-    [oakLight, wood, linen, floor].map((url) => loader.loadAsync(url)),
+export async function loadInteriors(loader, shared) {
+  const [oakSamples, minimalSamples, oakMap, woven, boards] = await Promise.all(
+    [oakLight, minimalLight, wood, linen, floor].map((url) => loader.loadAsync(url)),
   )
   for (const map of [oakMap, woven, boards]) {
     map.wrapS = map.wrapT = T.RepeatWrapping
     map.anisotropy = 2
   }
+  // Geometry is built on the first visit to each scheme. Repeated switches
+  // reuse the finished meshes, textures and active mirror targets.
+  const cache = new Map()
+  return (scheme) => {
+    if (!cache.has(scheme)) {
+      const minimal = scheme === 'minimal'
+      cache.set(
+        scheme,
+        createInterior(
+          scheme,
+          shared,
+          minimal ? minimalSamples : oakSamples,
+          minimal ? minimalPalette : oakPalette,
+          oakMap,
+          woven,
+          boards,
+        ),
+      )
+    }
+    return cache.get(scheme)
+  }
+}
+function createInterior(scheme, shared, radiance, finishes, oakMap, woven, boards) {
   // Dense samples on a flat wall or floor need only two triangles at runtime.
   // Copy their irradiance grids into one bilinear atlas. Keep per-vertex light
   // only on rounded geometry, so mobile GPUs do not have to rasterize a dense grid.
@@ -104,7 +129,7 @@ export async function createInterior(loader, shared) {
   })
   // Draw the finishes first so depth testing rejects the hidden shell.
   group.renderOrder = -1
-  for (const { pieces, name } of oak()) {
+  for (const { pieces, name } of interior(scheme)) {
     const opaque = []
     for (const { material: m, g } of pieces) {
       if (m === 'splash') {
@@ -122,7 +147,7 @@ export async function createInterior(loader, shared) {
         g.setAttribute('sampleData', new T.BufferAttribute(light, 3))
       }
       offset += size
-      const c = [...swatch(m), finishes[m][1] || 0]
+      const c = [...swatch(m, finishes), finishes[m][1] || 0]
       const paint = new Uint8Array(4 * target.attributes.position.count)
       for (let i = 0; i < paint.length; i += 4) paint.set(c, i)
       target.setAttribute('finish', new T.BufferAttribute(paint, 4))

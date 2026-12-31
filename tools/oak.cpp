@@ -1,3 +1,4 @@
+#include <string>
 // Offline diffuse lighting for the furniture. Build an Embree triangle scene
 // and accumulate two bounces into a vertex cache. Output is square-root RGB.
 #include <embree4/rtcore.h>
@@ -35,7 +36,8 @@ bool visible(V p,V d,float far){
   return r.tfar>0;
 }
 struct Lamp {V p;float power;};
-const Lamp lamps[]={
+bool minimal=false;
+Lamp lamps[]={
   {{3.426,1.562,5.334},.235f},{{3.426,2.01,5.334},.085f},
   {{6.62,1.24,6.887},.063f},{{6.62,1.58,6.887},.061f},
   {{3.0,2.47,3.38},.066f},{{3.08,2.47,7.05},.105f},
@@ -106,7 +108,7 @@ V sample(unsigned id,int steps,unsigned pass){
     float rim=min(min(abs(p.z-3.61f),abs(p.z-6.79f)),min(abs(p.x-2.428f),abs(p.x-8.372f)));
     if(p.y>2.67f)fill+=.38f*expf(-5.8f*rim);
     if(p.z>4.15f)fill+=.2f*expf(-7*sqrtf(sq(p.x-8.629f)+sq(p.y-.173f)));
-    if(p.x>8.71f)fill+=.21f*expf(-15*abs(p.z-6.92f));
+    if(!minimal&&p.x>8.71f)fill+=.21f*expf(-15*abs(p.z-6.92f));
     if(p.z<3.53f&&p.x<3.89f&&p.y<1.87f)
       fill+=.26f*expf(-4*sqrtf(sq(p.z-3.29f)+sq(p.y-(p.y<1.5f?1.49f:1.85f))));
   }
@@ -116,10 +118,17 @@ V sample(unsigned id,int steps,unsigned pass){
   if(p.x>13.f&&p.x<13.53f&&p.z<2.41f&&p.z>.29f)fill+=.164f*expf(-9*abs(p.y-1.23f));
   if(p.x>11.72f&&p.x<12.22f&&p.z>4.91f&&p.z<6.433f&&p.y>1.245f)
     fill+=.143f*expf(-8*abs(remainderf(p.y-1.57f,.37f)));
-  sum=sum+V{1,.811f,.594f}*fill;
+  sum=sum+(minimal?V{1,.889f,.763f}:V{1,.811f,.594f})*fill;
   return sum*(.28f+.72f*open);
 }
 int main(int argc,char**argv){
+  minimal=argc>2 && std::string(argv[2])=="minimal";
+  if(minimal){
+    lamps[0]={{3.426,1.64,5.054},.149f};
+    lamps[1]={{3.426,1.64,5.614},.149f};
+    lamps[2]={{6.13,1.29,6.656},.067f};
+    lamps[3]={{7.938,2.55,5.511},.104f};
+  }
   unsigned count,total,indices;
   if(fread(&count,4,1,stdin)!=1||fread(&total,4,1,stdin)!=1||fread(&indices,4,1,stdin)!=1)return 1;
   verts.resize(total);tri.resize(indices);

@@ -3,9 +3,10 @@ from mathutils import Vector
 from pathlib import Path
 import bpy
 s = bpy.context.scene
-oak = '12 Oak ceiling' in bpy.data.collections
-if oak:
-    bpy.data.collections['12 Oak ceiling'].hide_render = True
+scheme = next((name for name in ('oak', 'minimal')
+               if f'12 {name.title()} ceiling' in bpy.data.collections), None)
+if scheme:
+    bpy.data.collections[f'12 {scheme.title()} ceiling'].hide_render = True
 for tag in ('07 Ceiling','03 Beams','08 Cameras','10 Context'):
     bpy.data.collections[tag].hide_render = True
 for o in s.objects:
@@ -42,7 +43,7 @@ s.view_settings.exposure=.75
 s.render.resolution_x=1800
 s.render.resolution_y=1580
 s.render.resolution_percentage=100
-s.cycles.samples=16 if oak else 28
+s.cycles.samples=16 if scheme else 28
 s.cycles.max_bounces=4
-s.render.filepath=str(Path(__file__).resolve().parents[1]/'.generated'/('oak-cutaway.png' if oak else 'cutaway.png'))
+s.render.filepath=str(Path(__file__).resolve().parents[1]/'.generated'/(f'{scheme}-cutaway.png' if scheme else 'cutaway.png'))
 bpy.ops.render.render(write_still=True)

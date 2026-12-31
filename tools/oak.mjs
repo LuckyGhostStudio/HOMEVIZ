@@ -2,10 +2,14 @@ import { writeFileSync, mkdirSync } from 'node:fs'
 import { BoxGeometry } from 'three'
 import { viewpoints } from '../src/oak/layout.js'
 import { ground } from '../src/motion.js'
-import { oak } from '../src/oak/index.js'
-import { swatch, finishes } from '../src/oak/materials.js'
+import { interior } from '../src/oak/index.js'
+import { minimalPalette } from '../src/minimal/palette.js'
+import { swatch, finishes as oakPalette } from '../src/oak/materials.js'
 import { boxes } from '../src/house.js'
 
+const scheme = process.argv[2] ?? 'oak'
+if (!['oak', 'minimal'].includes(scheme)) throw Error('Specify oak or minimal')
+const finishes = scheme === 'minimal' ? minimalPalette : oakPalette
 mkdirSync('.generated', { recursive: true })
 const vertices = [],
   indices = [],
@@ -27,7 +31,7 @@ function add(g, rgb, emission) {
       emission,
     )
 }
-for (const { name, pieces } of oak()) {
+for (const { name, pieces } of interior(scheme)) {
   const items = []
   for (const { material, g } of pieces) {
     items.push([
@@ -37,7 +41,7 @@ for (const { name, pieces } of oak()) {
       indices.length,
       g.index.count,
     ])
-    add(g, swatch(material), material === 'splash' ? -1 : (finishes[material][2] ?? 0))
+    add(g, swatch(material, finishes), material === 'splash' ? -1 : (finishes[material][2] ?? 0))
   }
   groups.push({ name, items })
 }
@@ -55,7 +59,7 @@ for (const {
 }
 console.log('Interior samples', count, 'triangles including shell', indices.length / 3)
 writeFileSync(
-  '.generated/oak.json',
+  `.generated/${scheme}.json`,
   JSON.stringify({
     groups,
     finishes,
@@ -69,7 +73,7 @@ writeFileSync(
   }),
 )
 writeFileSync(
-  '.generated/oak.bin',
+  `.generated/${scheme}.bin`,
   Buffer.concat(
     [
       new Uint32Array([count, vertices.length / 10, indices.length]),

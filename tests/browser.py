@@ -143,7 +143,17 @@ with sync_playwright() as p:
     frames()
     assert marker() == initial
     assert page.get_attribute('#oak','aria-pressed') == 'true'
-    print('PASS desktop same-camera switch by button and V', flush=True)
+    page.keyboard.press('b')
+    frames()
+    assert page.get_attribute('#minimal','aria-pressed') == 'true'
+    assert 'style=minimal' in page.url and marker() == initial
+    page.keyboard.press('v')
+    frames()
+    assert page.get_attribute('#bare','aria-pressed') == 'true'
+    page.keyboard.press('v')
+    frames()
+    assert marker() == initial and page.get_attribute('#minimal','aria-pressed') == 'true'
+    print('PASS desktop three-way switch by button, B and V', flush=True)
     page.locator('.pin:visible').first.click()
     page.wait_for_function("document.querySelector('#current').innerText!='客餐厅'")
     page.click('#reset')
@@ -195,6 +205,7 @@ with sync_playwright() as p:
     page.wait_for_function('!document.pointerLockElement')
     page.click('#showPlate')
     page.wait_for_function("document.querySelector('.plate')?.naturalWidth>0")
+    assert page.locator('h2').inner_text() == '现代简约 · 三维俯瞰'
     page.click('#showPlan')
     page.locator('g[data-id="11"]').click()
     page.wait_for_function("document.querySelector('#current').innerText=='主卧'")
@@ -272,7 +283,11 @@ with sync_playwright() as p:
     frames()
     assert marker() == initial
     assert page.get_attribute('#oak','aria-pressed') == 'true'
-    print('PASS mobile same-camera switch', flush=True)
+    page.tap('#minimal')
+    frames()
+    assert page.get_attribute('#minimal','aria-pressed') == 'true'
+    assert marker() == initial
+    print('PASS mobile three-way same-camera switch', flush=True)
     pin = page.locator('.pin:visible').first
     r = pin.bounding_box()
     x, y = r['x'] + 16, r['y'] + 12
@@ -300,6 +315,7 @@ with sync_playwright() as p:
         assert page.inner_text('#stationName') == '设备平台'
         page.tap('#compare')
         assert page.is_visible('#jump')
+        assert page.get_attribute('#minimal', 'aria-pressed') == 'true'
     check_thumbs(390, 844)
     check_thumbs(844, 390)
     page.tap('#measure')
