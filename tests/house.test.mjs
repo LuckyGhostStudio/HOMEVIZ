@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { boxes, slabs } from '../src/house.js'
+import { filmMesh } from '../src/guard.js'
+import { boxes, slabs, wraps } from '../src/house.js'
 import { clear, move, spawn, ground } from '../src/motion.js'
 import { rooms, roomAt, surveys } from '../src/places.js'
 import { width, height } from '../src/atlas.js'
@@ -76,4 +77,21 @@ test('lightmap dimensions match mesh atlas', () => {
   assert.equal(d.toString('ascii', 12, 16), 'VP8 ')
   assert.equal(d.readUInt16LE(26) & 16383, width)
   assert.equal(d.readUInt16LE(28) & 16383, height)
+})
+
+test('balcony has individual pickets, gaps between wraps and no continuous glazing', () => {
+  const balcony = boxes.filter(({ bounds }) => bounds[2] > 9.5)
+  const bars = balcony.filter(({ mat, bounds: [, y, , , Y] }) => mat === 'rail' && Y - y > 0.9)
+  assert.equal(bars.length, 65)
+  assert.equal(bars.filter((b) => b.solid).length, 9)
+  assert.ok(!balcony.some((b) => b.mat === 'glass'))
+  const panels = wraps.filter((w) => w.style === 'panel' && w.z > 9)
+  assert.equal(panels.length, 22)
+  panels.slice(1).forEach((p, i) => assert.ok(p.left - panels[i].right > 0.1))
+  for (const wrap of wraps) {
+    const { points, uv, triangles } = filmMesh(wrap)
+    assert.equal(points.length / 3, uv.length / 2)
+    assert.ok(points.every(Number.isFinite) && uv.every(Number.isFinite))
+    assert.ok(triangles.every((i) => Number.isInteger(i) && i >= 0 && i < points.length / 3))
+  }
 })

@@ -77,13 +77,12 @@ void main(){
     colour=vec3(.67,.655,.629)*(.72+.21*N.x+.10*N.z+.20*N.y);
   } else if(kind==12)colour=vec3(.11,.34,.46);
   else if(kind==13) {
-    float fold=texture2D(grit,st*vec2(1.25,.21)).g-.47;
-    colour=vec3(.058,.585,.795)*(up+.5*fold+.06*sin(97.*coord.y));
-    colour*=.93+.12*cos(coord.x*16.+coord.z*3.);
-    float t=st.x+st.y*.021;
-    colour*=.78+.22*smoothstep(0.,.019,abs(mod(t,.18)-.09));
-    colour+=.015*cos(35.*st.y+7.*sin(18.*t));
-    colour+=.1*pow(1.-facing,3.);
+    float highlight=.065*pow(1.-facing,3.)+.19*max(0.,N.y);
+    float contact=smoothstep(.094,.17,coord.y);
+    colour=vec3(.13,.156,.19)*(.86+.16*N.x+.09*N.z)+highlight;
+    colour*=.75+.25*contact;
+  } else if(kind==17) {
+    colour=vec3(.39,.416,.433)*up;
   } else if(kind==14) {
     colour=vec3(.908,.947,.98)+.047*texture2D(grit,st).r;
   } else {

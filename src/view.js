@@ -1,10 +1,12 @@
-import { boxes } from './house.js'
+import { boxes, pipes, wraps } from './house.js'
+import { filmMesh } from './guard.js'
 import { createResolutionController } from './resolution.js'
 import * as T from 'three'
 import { panorama } from './compare.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { faces, width, height, baked } from './atlas.js'
-import { pipes } from './house.js'
+import filmVertex from './film.vert?raw'
+import filmFragment from './film.frag?raw'
 import light from './assets/daylight.webp'
 import aggregate from './assets/grey_plaster_02.webp'
 import form from './assets/concrete_wall_008.webp'
@@ -15,7 +17,7 @@ import vertexShader from './surface.vert?raw'
 import fragmentShader from './surface.frag?raw'
 import skyShader from './sky.frag?raw'
 
-const types = [...baked, 'frame', 'metal', 'pvc', 'utility', 'blue', 'frost', 'glass', 'outside']
+const types = [...baked, 'frame', 'metal', 'pvc', 'utility', 'rail', 'frost', 'glass', 'outside', 'bolt']
 function buildShell(glazing) {
   const points = [],
     normals = [],
@@ -55,6 +57,30 @@ function buildShell(glazing) {
   }
   g.setIndex(indices)
   return g
+}
+function protectionFilm(brightness) {
+  const parts = wraps.map((strip) => {
+    const { points, uv, triangles } = filmMesh(strip)
+    const roll = []
+    const kind = strip.style === 'cap' ? 2 : strip.style === 'post' ? 1 : 0
+    for (let i = 0; i < uv.length; i += 2) roll.push(strip.seed, kind)
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    g.setAttribute('roll', new T.Float32BufferAttribute(roll, 2))
+    g.setIndex(triangles)
+    return g
+  })
+  const material = new T.ShaderMaterial({
+    uniforms: { brightness },
+    vertexShader: filmVertex,
+    fragmentShader: filmFragment,
+    side: T.DoubleSide,
+    transparent: true,
+    depthWrite: true,
+    forceSinglePass: true,
+  })
+  return new T.Mesh(mergeGeometries(parts), material)
 }
 function plumbing() {
   const parts = []
@@ -106,6 +132,7 @@ export async function createView(canvas) {
   })
   const shell = new T.Mesh(buildShell(false), opaque)
   scene.add(shell, new T.Mesh(plumbing(), opaque), new T.Mesh(buildShell(true), glass))
+  scene.add(protectionFilm(uniforms.brightness))
   const skybox = new T.Mesh(
     new T.SphereGeometry(65, 40, 24),
     new T.ShaderMaterial({

@@ -1,3 +1,5 @@
+import { buildGuards } from './guard.js'
+
 // All measurements in metres. +X right on the mirrored plan, +Z south, +Y up.
 // Z=0 is the north bay beam. X=0 is the kitchen's outer wall axis.
 export const H = 2.76
@@ -159,39 +161,7 @@ beam(0.1, 9.49, 8.9, 9.75, 2.32)
 beam(1.68, 7.5, 1.9, 9.49, 2.48)
 pipe(0.26, 7.67, -0.04, H, 0.061)
 
-function guard(a, b, z, side = false, wrapped = true) {
-  function run(m, l, r, depth, y, Y, solid = false) {
-    box(
-      m,
-      ...(side ? [z - depth / 2, l, z + depth / 2, r] : [l, z - depth / 2, r, z + depth / 2]),
-      y,
-      Y,
-      solid,
-    )
-  }
-  run('cast', a, b, 0.195, -0.06, 0.095, true)
-  run('metal', a, b, 0.041, 0.157, 0.194)
-  run('metal', a, b, 0.085, 1.14, 1.215)
-  run('blue', a, b, 0.089, 1.091, 1.208)
-  const n = Math.ceil((b - a) / 1.35)
-  for (let i = 0; i <= n; i++) {
-    const t = a + 0.025 + ((b - a - 0.05) * i) / n
-    run('metal', t - 0.023, t + 0.023, 0.055, 0.095, 1.145, true)
-    run('metal', t - 0.055, t + 0.055, 0.092, 0.095, 0.117)
-  }
-  run('glass', a + 0.024, b - 0.024, 0.012, 0.193, 1.14)
-  if (!wrapped) return
-  const gaps = Math.round((b - a) / 0.36)
-  for (let i = 0; i < gaps; i++) {
-    const t = a + ((i + 0.5) * (b - a)) / gaps
-    run('blue', t - 0.113, t + 0.113, 0.035, 0.182, 1.099)
-    run('metal', t - 0.098, t - 0.083, 0.026, 0.18, 1.1)
-  }
-}
-guard(0.1, 8.9, 9.625)
-guard(7.6, 10.4, -0.79)
-guard(1.51, 5.3, -1.89, false, false)
-guard(-1.89, 0.6, 5.3, true, false)
+export const wraps = buildGuards(box)
 along(1.5, -2, 0.6, 0.2, [], 'tile')
 beam(1.59, -2, 5.4, -1.76, 2.4)
 beam(5.19, -1.76, 5.4, 0.6, 2.41)

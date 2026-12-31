@@ -33,7 +33,9 @@ def assign(obj, group, name):
     return obj
 
 colors = {'glass':(.71,.82,.9),'frost':(.9,.92,1),'ceil':(.43,.418,.395),
-          'frame':(.025,.032,.040),'metal':(.085,.09,.11),'blue':(.012,.31,.64),
+          'frame':(.025,.032,.040),'metal':(.085,.09,.11),'rail':(.022,.03,.044),
+          'bolt':(.13,.14,.15),'wrap_cap':(.007,.135,.28),'wrap_post':(.012,.19,.32),
+          'wrap_panel':(.004,.28,.61),
           'utility':(.04,.23,.46),'cover':(.18,.4,.35),'pvc':(.64,.62,.57),
           'wet':(.15,.137,.12),'floor':(.407,.376,.32),'cast':(.39,.39,.38),
           'rough':(.29,.28,.26),'tile':(.61,.6,.56),'screed':(.51,.50,.49)}
@@ -60,9 +62,39 @@ def material(tag):
         glass.inputs[0].default_value = (.957,.977,.998,1)
         glass.location = (-40,-360)
         link(glass.outputs[0], nt.nodes.get('Material Output').inputs[0])
-    if tag in ('metal','frame'):
+    if tag in ('metal','frame','rail','bolt'):
         shader.inputs['Metallic'].default_value = .62
         shader.inputs['Roughness'].default_value = .34
+    if tag.startswith('wrap_'):
+        # Film overlaps run across the uprights and along the wrapped cap.
+        mat.diffuse_color[3] = .8
+        shader.inputs['Roughness'].default_value = .31
+        coord = add('ShaderNodeTexCoord')
+        coord.location = (-1180,0)
+        wave = add('ShaderNodeTexWave')
+        wave.location = (-940,0)
+        wave.bands_direction = 'X' if tag=='wrap_cap' else 'Y'
+        wave.inputs['Scale'].default_value = 2.23 if tag=='wrap_cap' else 1.64
+        wave.inputs['Distortion'].default_value = .9
+        link(coord.outputs['UV'],wave.inputs[0])
+        ramp = add('ShaderNodeValToRGB')
+        ramp.location = (-670,0)
+        low,high = ramp.color_ramp.elements
+        low.position,high.position = .11,.19
+        low.color = tuple(.55*c for c in mat.diffuse_color[:3])+(1.,)
+        high.color = mat.diffuse_color
+        link(wave.outputs['Fac'],ramp.inputs[0])
+        link(ramp.outputs[0],shader.inputs['Base Color'])
+        transparent = add('ShaderNodeBsdfTransparent')
+        transparent.location = (30,-470)
+        mix = add('ShaderNodeMixShader')
+        mix.location = (350,0)
+        mix.inputs[0].default_value = .2
+        link(shader.outputs[0],mix.inputs[1])
+        link(transparent.outputs[0],mix.inputs[2])
+        output = nt.nodes.get('Material Output')
+        output.location = (570,0)
+        link(mix.outputs[0],output.inputs[0])
     if tag in textures:
         pos = add('ShaderNodeNewGeometry')
         pos.location = (-1170,0)
@@ -104,7 +136,7 @@ for i,b in enumerate(data['boxes']):
         group=2
     elif y>1.99 and tag in ('cast','wall'):
         group=3
-    elif tag in ('metal','blue','glass') and (z>9.4 or z<-.74 or (5.16<x<5.39 and z<.59)):
+    elif tag in ('rail','bolt') or (tag=='glass' and (z<-.74 or (5.16<x<5.39 and z<.59))):
         group=5
     elif tag in ('frame','glass','frost'):
         group=4
@@ -119,6 +151,21 @@ for i,b in enumerate(data['boxes']):
         bevel.width=.0018
         bevel.segments=2
     obj['source_id']=i
+for w in data['wraps']:
+    name = f"Protection / {w['style']} {w['seed']:02d}"
+    mesh = bpy.data.meshes.new(name)
+    pts, idx = w['points'], w['triangles']
+    vertices = [(x,-z,y) for x,y,z in zip(pts[::3],pts[1::3],pts[2::3])]
+    faces = list(zip(idx[::3],idx[1::3],idx[2::3]))
+    mesh.from_pydata(vertices, [], faces)
+    mesh.update()
+    uv = mesh.uv_layers.new(name='Film')
+    for loop in mesh.loops:
+        k = 2*loop.vertex_index
+        uv.data[loop.index].uv = w['uv'][k:k+2]
+    obj = assign(bpy.data.objects.new(name,mesh),5,name)
+    obj.data.materials.append(material('wrap_'+w['style']))
+
 for p in data['pipes']:
     h=p['top']-p['base']
     bpy.ops.mesh.primitive_cylinder_add(vertices=32,radius=p['r'],depth=h,
