@@ -17,6 +17,7 @@ export function simulate(R, inventory, items, life, impact) {
   const world = new R.World({ x: 0, y: -9.81, z: 0 })
   world.timestep = 1 / 60
   world.maxCcdSubsteps = 3
+  const sight = new R.Ray(v(), v())
   const movers = new Map()
   const mapping = new Map()
   const solids = fixedSurfaces(inventory)
@@ -183,8 +184,14 @@ export function simulate(R, inventory, items, life, impact) {
     tick,
     home,
     block(r, d, c) {
-      const h = ray(r.origin, r.direction, d)
-      return !!h && h.d < d - 0.074 && h.id !== c.action.id && h.id !== c.action.requires
+      // Occlusion only needs a collider handle and distance. Reserve normals
+      // and world-space hit points for object placement and contact shadows.
+      sight.origin = r.origin
+      sight.dir = r.direction
+      const hit = world.castRay(sight, d, true)
+      if (!hit || hit.timeOfImpact >= d - 0.074) return false
+      const id = mapping.get(hit.collider.handle)
+      return id !== c.action.id && id !== c.action.requires
     },
     freeAt(a, p, turn) {
       const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), turn)

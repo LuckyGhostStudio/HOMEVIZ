@@ -66,12 +66,34 @@
 #mobileIntro {
   color: white;
   background: #1e2224a6;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   box-shadow:
     inset 0 0 0 1px #ffffff29,
     0 3px 15px #100d0b14;
   border-radius: 28px;
+}
+/* Keep the fast-changing prompts independent of the scene behind them.
+   Blurring the live canvas requires an extra render pass while turning. */
+#context {
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+#hand,
+#secondary,
+#hudTools,
+#mobileIntro,
+#introKeys {
+  background-color: #1e2224d6;
+}
+#hand,
+#secondary,
+#extraHint,
+#use {
+  contain: layout style;
+  transition: none;
+}
+#use.glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 #hudTools {
   display: flex;
@@ -224,9 +246,13 @@
   color: #201e1a;
   background: #fff0db;
 }
-.choosing :is(#hand, #secondary, #extraHint, #entryHint, #introKeys, #mobileIntro),
-.engaged :is(#mobileIntro, #introKeys) {
+.choosing :is(#hand, #secondary, #extraHint, #entryHint) {
   display: none !important;
+}
+/* Let the one-time help animation finish while obscured. Toggling display
+   would restart it every time the reticle leaves a target. */
+:is(.engaged, .choosing) :is(#mobileIntro, #introKeys) {
+  visibility: hidden !important;
 }
 .play-mode #reticle {
   display: block;

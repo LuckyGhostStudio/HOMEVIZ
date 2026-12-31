@@ -252,6 +252,9 @@ function updateMap() {
     $('#current').textContent = rooms[id].name
     $('#map').innerHTML = plan(id, false, scheme, mode)
   }
+  // The floor plan dialog has its own locator. The mini map is hidden
+  // throughout life mode and catches up on the first design frame.
+  if (play.active && !modal.open) return
   for (const el of document.querySelectorAll('.locator')) {
     el.setAttribute('transform', `translate(${pos.x} ${pos.z}) rotate(${pos.heading / deg})`)
   }
@@ -301,6 +304,7 @@ function setMeasure(on) {
 function drawMeasure() {
   const svg = $('#dimension'),
     label = $('#distance')
+  if (!points.length && svg.hasAttribute('hidden') && label.hidden) return
   const projected = points.map((p) => p.clone().project(view.camera))
   const hide = !points.length || projected.some((p) => p.z > 1 || p.z < -1)
   svg.toggleAttribute('hidden', hide)
@@ -826,11 +830,14 @@ function interactionHint() {
   aim = allowed ? life.pick(innerWidth / 2, innerHeight / 2) : null
   const locked = document.pointerLockElement === canvas
   const hint = $('#use')
-  hint.hidden = !allowed || (!life.seat && (!aim || !locked))
-  if (!hint.hidden)
-    hint.textContent = locked
+  const hide = !allowed || (!life.seat && (!aim || !locked))
+  if (hint.hidden !== hide) hint.hidden = hide
+  if (!hide) {
+    const text = locked
       ? 'E  ' + (aim ? life.label(aim) : '起身') + (life.seat ? '  ·  空格起身' : '')
       : '起身'
+    if (hint.textContent !== text) hint.textContent = text
+  }
   document.body.classList.toggle('seated', !!life.seat)
   $('#reticle').classList.toggle('ready', !!aim)
   if (!$('#actions').hidden && $('#actions').dataset.room !== String(current))

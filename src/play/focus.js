@@ -10,6 +10,7 @@ const cores = boxes
 const local = new Ray(),
   inverse = new Matrix4(),
   hit = new Vector3(),
+  winner = new Vector3(),
   probe = new Vector3()
 export function reachPoint(a, t, side = '', eye) {
   const box = target(a, 0, side)
@@ -31,6 +32,15 @@ export function reachPoint(a, t, side = '', eye) {
   }
   return p.applyMatrix4(m)
 }
+// Cache only local frames, never hit results. Chairs can shift sideways at
+// the same extension, so a changed slide vector invalidates their frame too.
+export function syncTarget(c, fraction) {
+  if (c.fraction === fraction && c.delta === c.action.delta) return
+  c.fraction = fraction
+  c.delta = c.action.delta
+  c.matrix = fraction ? transform(c.action, fraction, c.side) : null
+  c.inverse = c.matrix ? c.matrix.clone().invert() : null
+}
 export function select(ray, candidates, previous, blocker) {
   let best = null,
     bestScore = Infinity
@@ -38,7 +48,7 @@ export function select(ray, candidates, previous, blocker) {
   for (const c of candidates) {
     const { box, matrix } = c
     local.copy(ray)
-    if (matrix) local.applyMatrix4(inverse.copy(matrix).invert())
+    if (matrix) local.applyMatrix4(c.inverse ?? inverse.copy(matrix).invert())
     const d = box.distanceToPoint(local.origin)
     if (d > c.range || d < 0.006) continue
     // Allow a small angular error at distance. Prefer an actual hit and
@@ -53,7 +63,7 @@ export function select(ray, candidates, previous, blocker) {
     }
     if (matrix) hit.applyMatrix4(matrix)
     const distance = hit.distanceTo(eye)
-    if (distance > c.range || hit.clone().sub(eye).dot(ray.direction) <= 0) continue
+    if (distance > c.range || probe.subVectors(hit, eye).dot(ray.direction) <= 0) continue
     const offset = direct ? 0 : ray.distanceToPoint(hit)
     const score =
       distance * 0.45 +
@@ -68,7 +78,8 @@ export function select(ray, candidates, previous, blocker) {
       continue
     if (blocker?.(local, distance, c)) continue
     bestScore = score
-    best = { ...c, point: hit.clone(), distance }
+    best = c
+    winner.copy(hit)
   }
-  return best
+  return best ? { ...best, point: winner.clone(), distance: winner.distanceTo(eye) } : null
 }

@@ -247,7 +247,7 @@ node tools/tour-thumbs.mjs
 
 ## 发布到 GitHub Pages
 
-运行 `npm test`、`npm run build` 和 `npm run build:site`。安装 Python Playwright 和 Chromium 后可执行 `python3 tests/experience.py` 检查发布版触控操作、按需下载、全景切换和观影流程。离线检查见上文。
+运行 `npm test`、`npm run build` 和 `npm run build:site`。安装 Python Playwright 和 Chromium 后可执行 `python3 tests/experience.py` 检查发布版触控操作、按需下载、全景切换和观影流程。执行 `python3 tests/focus.py` 可以检查锁定鼠标时的互动提示。测试会在冰箱前小幅转头，确认瞄准同一物品时提示界面不会重建，随后移开准星、转回、开冰箱并拿取饮料。离线检查见上文。
 
 站点从 `gh-pages` 分支根目录发布。将 `site-dist/` 的全部内容（包括 `assets/` 和 `tour/`）同步到该分支独立的工作目录，保留 `.nojekyll`。源码和离线单文件不放入发布分支。发布后检查 HTML、带哈希的脚本及全景资源均来自本次构建。
 

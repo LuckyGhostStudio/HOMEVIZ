@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import { joint } from '../src/play/avatar.js'
 import { posture, shortTurn } from '../src/play/pose.js'
-import { select } from '../src/play/focus.js'
+import { select, syncTarget } from '../src/play/focus.js'
 import { loadPhysics, simulate } from '../src/play/physics.js'
 import { collect } from '../src/play/items.js'
 import { interior } from '../src/oak/index.js'
@@ -46,6 +46,30 @@ test('posture interpolates the short way through north and can be interrupted', 
   near(pose.sample().y, 1.6)
   assert.equal(pose.lying, false)
 })
+test('aim follows a sliding chair even at constant extension and never reuses an old hit', () => {
+  const action = catalog('minimal').find((a) => a.id === 'chair2')
+  const c = { action, range: 2.12, box: target(action, 0) }
+  const eye = v(5.25, 0.62, action.point[2])
+  const ray = new T.Ray(eye, v(-1, 0, 0))
+  syncTarget(c, 1)
+  const inverse = c.inverse
+  const first = select(ray, [c])
+  assert.ok(first)
+  syncTarget(c, 1)
+  assert.equal(c.inverse, inverse)
+  action.delta = [0.46, 0, -0.62]
+  syncTarget(c, 1)
+  assert.notEqual(c.inverse, inverse)
+  assert.equal(select(ray, [c]), null)
+  eye.z -= 0.62
+  const next = select(ray, [c])
+  near(first.point.z - next.point.z, 0.62)
+  syncTarget(c, 0)
+  assert.equal(select(ray, [c]), null)
+  eye.z += 0.62
+  assert.ok(select(ray, [c]))
+})
+
 test('a soft reticle assists small items without reaching through a wall or closed cabinet', () => {
   const action = { id: 'test' }
   const eye = v(2.26, 1.15, 4.31)
@@ -117,10 +141,14 @@ test('Rapier drop, support ray, swept carry, partial door, collision and reset',
     dir = v(-1, 0, 0)
   const closed = sim.ray(start, dir, 1)
   assert.equal(closed.id, 'fridge')
+  const sight = new T.Ray(start, dir)
+  assert.ok(sim.block(sight, 1, { action: remote }))
+  assert.ok(!sim.block(sight, 1, { action: door }))
   assert.ok(sim.carried({ origin: start, direction: dir, radius: 0.04 }) < closed.d)
   value = 0.6
   sim.tick(1 / 60)
   assert.notEqual(sim.ray(start, dir, 1)?.id, 'fridge')
+  assert.ok(!sim.block(sight, 1, { action: remote }))
   sim.grab(remote)
   assert.ok(sim.freeAt(remote, v(0.46, 0.901, 4.89), 0))
   assert.ok(!sim.freeAt(remote, v(0.46, 0.88, 4.89), 0))

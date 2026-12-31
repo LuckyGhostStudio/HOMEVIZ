@@ -1,10 +1,10 @@
 import { findSpace } from './step.js'
 import * as T from 'three'
 import { periods } from '../life/engine.js'
-import { target, transform } from '../life/motion.js'
+import { target } from '../life/motion.js'
 import { roomAt, rooms } from '../places.js'
 import { posture } from './pose.js'
-import { select, reachPoint } from './focus.js'
+import { select, reachPoint, syncTarget } from './focus.js'
 import { avatar } from './avatar.js'
 import { content } from './items.js'
 import { loadPhysics, simulate } from './physics.js'
@@ -17,6 +17,11 @@ const roomOf = (p) => roomAt(p.x, p.z)?.id
 const draggable = (a) => a && (a.pivot || a.delta || a.curtain || a.blind)
 const smooth = T.MathUtils.smoothstep
 const V = T.Vector3
+// Assigning even identical textContent replaces the text node and can force
+// a new layout and paint over the moving WebGL canvas.
+function writeText(element, value) {
+  if (element.textContent !== value) element.textContent = value
+}
 
 export function game({
   pos,
@@ -37,7 +42,13 @@ export function game({
   const body = document.body,
     hand = $('#hand'),
     more = $('#context'),
-    extra = $('#extraHint')
+    extra = $('#extraHint'),
+    hud = $('#livingHud'),
+    place = $('#place'),
+    timeOfDay = $('#timeOfDay span'),
+    handLabel = hand.querySelector('span'),
+    second = $('#secondary'),
+    reticle = $('#reticle')
   const touch = () => body.classList.contains('touch')
   const locked = () => document.pointerLockElement === canvas
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
@@ -49,6 +60,8 @@ export function game({
     actor = avatar(scene, material),
     pose = posture(pos, life, options)
   const ray = new T.Raycaster()
+  const pointerNdc = new T.Vector2()
+  const eligible = []
   let world,
     sim,
     carry,
@@ -56,6 +69,7 @@ export function game({
     preferred = initial,
     scheme,
     candidates = [],
+    roomTargets = [],
     selected,
     grabbing,
     inspectDrag = false
@@ -109,7 +123,7 @@ export function game({
   function syncMode() {
     active = !!scheme && preferred
     body.classList.toggle('play-mode', active)
-    $('#livingHud').hidden = !active
+    hud.hidden = !active
     $('#toLife').hidden = !scheme
     $('#actions').hidden = true
     actor.show(active)
@@ -142,8 +156,11 @@ export function game({
           })
       }
     }
+    selected = null
+    candidates = []
+    roomTargets = []
+    eligible.length = 0
     if (world) {
-      candidates = []
       for (const action of [...life.actions, ...world.plates]) {
         if (!action.point || !life.enabled(action)) continue
         for (const side of action.curtain ? ['L', 'R'] : ['']) {
@@ -159,6 +176,14 @@ export function game({
       }
       for (const action of world.items)
         candidates.push({ action, small: true, box: action.mesh.geometry.boundingBox, range: 2.13 })
+      // Doors can be reached from both sides and carried items can change rooms.
+      // Preserve the original priority order when building the per-room lists.
+      roomTargets = rooms.map(({ id }) =>
+        candidates.filter(
+          ({ action: a }) =>
+            a.portable || id === a.room || /door/i.test(a.id) || (a.curtain && id === 3),
+        ),
+      )
     }
     syncMode()
   }
@@ -167,22 +192,21 @@ export function game({
     sim?.reset()
     setup(scheme)
   }
-  function detect(x = innerWidth / 2, y = innerHeight / 2) {
+  function detect(x, y) {
     if (!enabled() || pose.active) return
-    ray.setFromCamera({ x: (x / innerWidth) * 2 - 1, y: 1 - (y / innerHeight) * 2 }, camera)
-    const here = roomOf(pos)
-    const eligible = []
-    for (const c of candidates) {
+    // The reticle is always at NDC (0,0). Only a direct tap needs CSS dimensions.
+    if (x === undefined) pointerNdc.set(0, 0)
+    else pointerNdc.set((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2)
+    ray.setFromCamera(pointerNdc, camera)
+    eligible.length = 0
+    for (const c of roomTargets[roomOf(pos)] ?? []) {
       const a = c.action
       if (a === life.seat || a === carry?.held || life.seat?.requires === a.id) continue
       if (a.portable) {
         if (!carry || camera.position.distanceToSquared(a.mesh.position) > 5.9) continue
         if (a.kind === 'can' && !a.used && life.value('fridge') < 0.52) continue
         c.matrix = a.mesh.matrixWorld
-      } else {
-        if (here !== a.room && !/door/i.test(a.id) && !(a.curtain && here === 3)) continue
-        if (draggable(a)) c.matrix = transform(a, life.value(a.id), c.side)
-      }
+      } else if (draggable(a)) syncTarget(c, life.value(a.id))
       eligible.push(c)
     }
     return select(ray.ray, eligible, selected?.action.id + (selected?.side || ''), sim?.block)
@@ -569,44 +593,42 @@ export function game({
     }
     return false
   }
+  function guidance(a, held, mobile) {
+    if (held)
+      return mobile
+        ? '长按互动查看更多 · 拿近后滑动旋转'
+        : 'Q 放下　右键拖动旋转　滚轮调距离　I 查看'
+    if (life.seat) return mobile ? '移动起身 · 长按互动查看更多' : '空格起身　长按 E 更多操作'
+    if (!mobile && !locked()) return ''
+    if (a?.id.startsWith('chair'))
+      return mobile ? '拖动互动键移动餐椅' : '按住左键移动餐椅　长按 E 更多操作'
+    if (draggable(a)) return mobile ? '拖动互动键控制开合' : '按住左键推拉　长按 E 更多操作'
+    return ''
+  }
   function hint() {
     if (!enabled()) return
     selected = grabbing ? pending.c : detect()
-    $('#place').textContent = rooms[roomOf(pos)]?.name ?? '住宅'
-    $('#timeOfDay span').textContent = periods[life.period]
-    const held = carry?.held
-    const context = held || life.seat || selected
-    const offer = context && !pose.active ? actions(selected)[0] : null
     const a = selected?.action
-    hand.hidden = !offer && !touch()
-    hand.querySelector('span').textContent = grabbing
-      ? Math.round(100 * life.value(a.id)) + '%'
-      : offer?.label || '附近'
-    const second = $('#secondary')
-    second.hidden = !held && !life.seat
-    second.textContent = held ? '放下' : '起身'
-    $('#reticle').classList.toggle('ready', !!selected || !!carry?.placement)
-    body.classList.toggle('engaged', !!context)
-    extra.textContent = !context
-      ? ''
-      : held
-        ? touch()
-          ? '长按互动查看更多 · 拿近后滑动旋转'
-          : 'Q 放下　右键拖动旋转　滚轮调距离　I 查看'
-        : life.seat
-          ? touch()
-            ? '移动起身 · 长按互动查看更多'
-            : '空格起身　长按 E 更多操作'
-          : a?.id.startsWith('chair')
-            ? touch()
-              ? '拖动互动键移动餐椅'
-              : '按住左键移动餐椅　长按 E 更多操作'
-            : draggable(a)
-              ? touch()
-                ? '拖动互动键控制开合'
-                : '按住左键推拉　长按 E 更多操作'
-              : ''
-    if (!locked() && !touch() && !held && !life.seat) extra.textContent = ''
+    const held = carry?.held
+    const mobile = touch()
+    const context = held || life.seat || selected
+    // Keep the current hit point for instant input, without constructing a
+    // menu of callbacks just to show the primary verb while looking around.
+    let prompt = ''
+    if (grabbing) prompt = Math.round(100 * life.value(a.id)) + '%'
+    else if (context && !pose.active)
+      prompt = held || !a ? actions(selected)[0]?.label : label(resolve(selected))
+    const hideHand = !prompt && !mobile
+    const hideSecond = !held && !life.seat
+    writeText(place, rooms[roomOf(pos)]?.name ?? '住宅')
+    writeText(timeOfDay, periods[life.period])
+    if (hand.hidden !== hideHand) hand.hidden = hideHand
+    if (!hideHand) writeText(handLabel, prompt || '附近')
+    if (second.hidden !== hideSecond) second.hidden = hideSecond
+    if (!hideSecond) writeText(second, held ? '放下' : '起身')
+    reticle.classList.toggle('ready', !!selected || !!carry?.placement)
+    hud.classList.toggle('engaged', !!context)
+    writeText(extra, context ? guidance(a, held, mobile) : '')
   }
   function tick(dt) {
     frameDt = dt
