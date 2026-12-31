@@ -11,9 +11,14 @@
     <title>HOMEVIZ · 宜昌银河中南里 135-1</title>
   </head>
   <body>
-    <canvas id="scene" aria-label="毛坯房三维漫游，拖动观察，WASD 移动"></canvas>
+    <canvas
+      id="scene"
+      aria-label="点击进入第一人称，鼠标环视，WASD 移动，Esc 释放鼠标。触屏左手摇杆移动，右手滑动环视"
+    ></canvas>
     <div id="shade"></div>
     <div id="hotspots"></div>
+    <div id="reticle" aria-hidden="true"></div>
+    <div id="lockHelp" class="glass"><kbd>WASD</kbd>移动 <kbd>M</kbd>户型图 <kbd>Esc</kbd>释放鼠标</div>
     <svg id="dimension" hidden>
       <line />
       <circle r="5" />
@@ -59,9 +64,10 @@
     <div id="lower">
       <div id="hints">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span><b></b
-        ><span><i data-lucide="mouse"></i>拖动环视</span>
+        ><button id="startLook"><i data-lucide="mouse"></i><span>点击画面进入第一人称</span></button>
       </div>
-      <div id="notice" class="glass" hidden></div>
+      <div id="touchHelp" class="glass">左手摇杆移动 · 右手滑动转头</div>
+      <div id="notice" class="glass" role="status" hidden></div>
       <div id="toolbar" class="glass">
         <button id="switch" title="切换房间"><i data-lucide="layout-grid"></i>切换房间</button>
         <button id="plan" title="户型图 (M)"><i data-lucide="map"></i>户型图</button>

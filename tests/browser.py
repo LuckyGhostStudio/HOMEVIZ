@@ -1,78 +1,170 @@
-"""Optional Chromium integration smoke test. Pass the URL of the running app."""
+"""Chromium integration checks. Pass the URL of a running build as argv[1]."""
+import math
 import os
+import re
 import sys
 from playwright.sync_api import sync_playwright
 
+url = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:5173'
+errors = []
+
+
+def visit(browser, width, height, mobile=False):
+    page = browser.new_page(viewport={'width': width, 'height': height},
+                            has_touch=mobile, is_mobile=mobile)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.on('console', lambda m: errors.append(m.text[:500]) if m.type == 'error' else None)
+    page.set_default_timeout(15000)
+    page.goto(url)
+    page.wait_for_selector('#loader', state='hidden')
+    page.wait_for_function("document.querySelector('#current').innerText=='客餐厅'")
+    return page
+
+
+def marker():
+    transform = page.locator('#map .locator').get_attribute('transform')
+    return tuple(map(float, re.findall(r'-?\d+(?:\.\d+)?', transform)))
+
+
+def frames():
+    page.evaluate('new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))')
+
+
+def touch(kind, *points):
+    session.send('Input.dispatchTouchEvent', {
+        'type': 'touch' + kind,
+        'touchPoints': [{'x': x, 'y': y, 'id': i} for i, x, y in points]
+    })
+
+
+def check_thumbs(width, height):
+    page.set_viewport_size({'width': width, 'height': height})
+    page.tap('#reset')
+    frames()
+    r = page.locator('#stick').bounding_box()
+    x, y = r['x'] + r['width'] / 2, r['y'] + r['height'] / 2
+    assert x < width / 2 and y > height / 2
+    a, b = round(width * .65), round(height * .46)
+    previous = marker()
+    touch('Start', (1, x, y))
+    touch('Start', (1, x, y), (2, a, b))
+    touch('Move', (1, x, y - 25), (2, a + 48, b - 12))
+    frames()
+    walking = marker()
+    assert math.dist(previous[:2], walking[:2]) > 0.001, (previous, walking)
+    assert walking[2] > previous[2] + 5, (previous, walking)
+    # Lift the right thumb only. The left thumb should still be walking.
+    touch('End', (2, a + 48, b - 12))
+    frames()
+    assert math.dist(marker()[:2], walking[:2]) > 0.001
+    touch('End')
+    frames()
+    stopped = marker()
+    frames()
+    assert stopped == marker()
+    assert page.evaluate('!document.pointerLockElement')
+    print('PASS', width, height, 'two-thumb walk, look and release', flush=True)
+
+
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM','/usr/bin/chromium'),
-                              args=['--enable-unsafe-swiftshader'])
-    page=browser.new_page(viewport={'width':1280,'height':760},has_touch=True)
-    errors=[]
-    page.on('pageerror',lambda e:errors.append(str(e)))
-    page.on('console',lambda m:errors.append(m.text[:500]) if m.type=='error' else None)
-    page.set_default_timeout(12000)
-    page.goto(sys.argv[1] if len(sys.argv)>1 else 'http://localhost:5173')
-    page.wait_for_selector('#loader',state='hidden')
-    assert page.inner_text('#current')=='客餐厅'
-    assert page.locator('.pin:visible').count()>=1
+    browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
+                                args=['--enable-unsafe-swiftshader'])
+    page = visit(browser, 1280, 760)
     page.locator('.pin:visible').first.click()
     page.wait_for_function("document.querySelector('#current').innerText!='客餐厅'")
     page.click('#reset')
     page.wait_for_function("document.querySelector('#current').innerText=='客餐厅'")
-    def marker():
-        return page.locator('#map .locator').get_attribute('transform')
-    old=marker()
+    old = marker()
+    page.mouse.click(400, 300)
+    page.wait_for_selector('#reticle')
+    assert page.evaluate("document.pointerLockElement === document.querySelector('#scene')")
+    assert not page.is_visible('#toolbar')
+    page.mouse.move(540, 300, steps=3)
+    frames()
+    assert marker()[2] > old[2] + 5
     page.keyboard.down('w')
-    page.wait_for_timeout(650)
+    frames()
     page.keyboard.up('w')
-    assert old!=marker()
-    page.click('#measure')
-    page.mouse.click(540,536)
-    page.mouse.click(740,536)
-    page.wait_for_selector('#distance')
-    text=page.inner_text('#distance')
-    assert float(text.split()[0])>0
+    assert marker()[:2] != old[:2]
     page.keyboard.press('Escape')
-    page.wait_for_selector('#distance',state='hidden')
+    page.wait_for_selector('#toolbar')
+    assert page.evaluate('!document.pointerLockElement')
+    page.click('#reset')
+    page.click('#measure')
+    page.mouse.click(540, 536)
+    page.mouse.click(740, 536)
+    page.wait_for_selector('#distance')
+    assert float(page.inner_text('#distance').split()[0]) > 0
+    assert page.evaluate('!document.pointerLockElement')
+    page.keyboard.press('Escape')
+    page.wait_for_selector('#distance', state='hidden')
+    page.click('#startLook')
+    page.wait_for_selector('#reticle')
     page.keyboard.press('m')
+    page.wait_for_function('!document.pointerLockElement')
     page.click('#showPlate')
     page.wait_for_function("document.querySelector('.plate')?.naturalWidth>0")
     page.click('#showPlan')
     page.locator('g[data-id="11"]').click()
     page.wait_for_function("document.querySelector('#current').innerText=='主卧'")
     page.click('#settings')
-    page.fill('#eye','1.35')
-    assert '1.35' in page.inner_text('#panel')
+    page.fill('#eye', '1.35')
+    page.fill('#sensitivity', '1.5')
+    assert '1.35' in page.inner_text('#panel') and '1.50×' in page.inner_text('#panel')
     page.click('#restore')
+    assert float(page.input_value('#sensitivity')) == 1
     page.click('#close')
     if page.evaluate('!!window.HOMEVIZ_TOUR'):
         page.click('#compare')
         page.wait_for_selector('#split')
-        page.mouse.move(640,380)
+        page.mouse.click(410, 380)
+        assert page.evaluate('!document.pointerLockElement')
+        page.mouse.move(640, 380)
         page.mouse.down()
-        page.mouse.move(881,380,steps=3)
+        page.mouse.move(881, 380, steps=3)
         page.mouse.up()
-        assert page.locator('#divider').bounding_box()['x']>870
+        assert page.locator('#divider').bounding_box()['x'] > 870
         page.click('#switch')
         page.locator('#gallery [data-id="7"]').click()
         page.wait_for_selector('#split')
-        assert page.inner_text('#current')=='设备平台'
+        assert page.inner_text('#current') == '设备平台'
         page.click('#compare')
         page.wait_for_function("document.querySelector('#current').innerText=='主卧'")
     page.click('#reset')
-    page.set_viewport_size({'width':390,'height':844})
-    page.wait_for_timeout(400)
+    page.evaluate("() => { document.querySelector('canvas').requestPointerLock = () => Promise.reject() }")
+    page.mouse.click(400, 300)
+    assert '重试' in page.inner_text('#startLook')
+    old = marker()
+    page.mouse.down()
+    page.mouse.move(510, 300, steps=2)
+    page.mouse.up()
+    frames()
+    assert marker()[2] != old[2]
+    page.context.close()
+    print('PASS desktop mouse lock, keyboard, drag fallback, navigation, measurement and settings', flush=True)
+
+    page = visit(browser, 390, 844, mobile=True)
+    session = page.context.new_cdp_session(page)
+    pin = page.locator('.pin:visible').first
+    r = pin.bounding_box()
+    x, y = r['x'] + 16, r['y'] + 12
+    old = marker()
+    touch('Start', (1, x, y))
+    touch('Move', (1, x + 64, y))
+    touch('End')
+    frames()
+    assert marker()[:2] == old[:2] and marker()[2] > old[2]
+    page.tap('#reset')
+    frames()
+    pin.tap()
+    page.wait_for_function("document.querySelector('#current').innerText!='客餐厅'")
     page.tap('#switch')
-    assert page.locator('#gallery button').count()==13
+    assert page.locator('#gallery button').count() == 13
     page.locator('#gallery [data-id="6"]').tap()
     page.wait_for_function("document.querySelector('#current').innerText=='北次卧 2'")
-    old=marker()
-    page.mouse.move(336,659)
-    page.mouse.down()
-    page.mouse.move(334,648)
-    page.wait_for_timeout(550)
-    page.mouse.up()
-    assert old!=marker()
-    assert not errors,errors
-    print('PASS — navigation, movement, measuring, map, cutaway, settings, room selector and mobile controls')
+    check_thumbs(390, 844)
+    check_thumbs(844, 390)
+    page.tap('#settings')
+    assert page.locator('#modal').evaluate('el => el.scrollHeight <= el.clientHeight')
+    assert not errors, errors
     browser.close()

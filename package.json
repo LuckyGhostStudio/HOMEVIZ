@@ -7,13 +7,15 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "phone": "npm run build && node tools/phone.mjs"
   },
   "dependencies": {
     "lucide": "^0.544.0",
     "three": "0.180.0"
   },
   "devDependencies": {
+    "qrcode-generator": "^2.0.4",
     "vite": "^7.3.0",
     "vite-plugin-singlefile": "^2.3.0"
   }

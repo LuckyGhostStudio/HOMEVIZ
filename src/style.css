@@ -737,6 +737,29 @@ input[type='checkbox'] {
   #toolbar button {
     width: 54px;
   }
+  #modal.settings {
+    width: min(89vw, 660px);
+    max-height: 94dvh;
+    padding: 12px 20px;
+  }
+  .settings #panel {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 28px;
+  }
+  .settings .dialogTitle {
+    margin-bottom: 8px;
+  }
+  .settings :is(label, p, #restore) {
+    margin: 0;
+  }
+  .settings p {
+    grid-column: span 2;
+    text-align: center;
+  }
+  .settings #restore {
+    grid-area: 3 / 2;
+  }
   #modal.plan {
     width: min(96vw, 125dvh);
   }
@@ -766,4 +789,177 @@ input[type='checkbox'] {
   padding: 6px 14px;
   border-radius: 12px;
   background: #ffffff0a;
+}
+
+/* Mouse capture keeps only the minimap and a fixed aiming point. */
+#startLook {
+  pointer-events: auto;
+  text-shadow: inherit;
+  letter-spacing: inherit;
+}
+#startLook:hover {
+  color: #ffcbab;
+}
+#reticle,
+#lockHelp,
+#touchHelp,
+.playing #lower,
+.playing #hotspots,
+.playing #stick,
+.playing header,
+.touch #hints {
+  display: none;
+}
+.playing #reticle {
+  display: block;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: 6px;
+  height: 6px;
+  background: white;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #14141566,
+    0 1px 6px #0007;
+  pointer-events: none;
+}
+.playing #lockHelp,
+:where(.touch:not(.practiced, .measuring, .comparing, .playing)) #touchHelp {
+  display: flex;
+  pointer-events: none;
+  align-items: center;
+  white-space: nowrap;
+  font-size: 13px;
+  border-radius: 30px;
+  padding: 8px 15px;
+}
+.playing #lockHelp {
+  position: fixed;
+  bottom: var(--bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #15181a99;
+}
+#lockHelp kbd {
+  width: auto;
+  margin: 0 7px 0 15px;
+  padding: 0 5px;
+  font-weight: 600;
+}
+#lockHelp kbd:first-child {
+  margin-left: 0;
+}
+.playing #mini {
+  pointer-events: none;
+}
+.playing #mini .lucide:last-child {
+  visibility: hidden;
+}
+
+/* Leave the right half clear for continuous camera drags on touchscreens. */
+.touch #stick {
+  right: auto;
+  left: max(24px, calc(env(safe-area-inset-left) + 12px));
+  bottom: calc(var(--bottom) + 88px);
+  width: clamp(114px, 29vmin, 142px);
+  height: clamp(114px, 29vmin, 142px);
+}
+.touch #mini {
+  width: 135px;
+  border-radius: 15px;
+  left: max(var(--edge), env(safe-area-inset-left));
+  bottom: auto;
+  top: calc(max(env(safe-area-inset-top), clamp(20px, 3.6vh, 42px)) + 58px);
+  padding: 10px 12px;
+  gap: 7px;
+}
+.touch #mini strong {
+  font-size: 13px;
+}
+.touch #mini .lucide {
+  width: 15px;
+}
+.touch header {
+  left: max(var(--edge), env(safe-area-inset-left));
+  right: max(var(--edge), env(safe-area-inset-right));
+}
+.touch #touchHelp {
+  bottom: calc(100% + 15px);
+  position: absolute;
+}
+.touch #scene,
+.touch #stick,
+.touch .pin {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.touch.comparing #mini {
+  display: none;
+}
+@media (orientation: portrait) {
+  .touch #touchHelp {
+    left: 44%;
+    font-size: 11px;
+    padding: 7px 10px;
+    white-space: normal;
+  }
+}
+@media (max-width: 365px) {
+  .touch #mini {
+    width: 116px;
+    padding: 8px;
+  }
+  .touch #touchHelp {
+    width: 126px;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .touch #brand {
+    font-size: 14px;
+  }
+}
+@media (orientation: landscape) {
+  .touch #stick {
+    bottom: calc(var(--bottom) + 12px);
+  }
+  .touch #mini {
+    width: 126px;
+  }
+}
+@media (max-height: 515px) {
+  .touch #mini {
+    top: 67px;
+    width: auto;
+    max-width: 156px;
+    padding: 7px 12px;
+  }
+  .touch #map {
+    display: none;
+  }
+  .touch .roomTitle {
+    gap: 6px;
+  }
+  .touch #stick {
+    width: 100px;
+    height: 100px;
+  }
+  .touch #touchHelp {
+    display: none;
+  }
+}
+@media (max-width: 660px) and (orientation: landscape) {
+  .touch #toolbar button {
+    width: 47px;
+  }
+  .touch #toolbar {
+    padding: 3px;
+  }
+  .touch #stick {
+    width: 90px;
+    height: 90px;
+    left: max(12px, env(safe-area-inset-left));
+  }
 }

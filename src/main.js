@@ -22,6 +22,7 @@ import {
   X,
   Box,
 } from 'lucide'
+import { bindControls } from './controls.js'
 import { createView } from './view.js'
 import plate from './assets/cutaway.webp'
 import { plan } from './map.js'
@@ -69,7 +70,7 @@ try {
   throw e
 }
 const pos = spawn(2)
-const defaults = { eye: 1.6, speed: 1.7, brightness: 1, pins: true }
+const defaults = { eye: 1.6, speed: 1.7, sensitivity: 1, brightness: 1, pins: true }
 const options = { ...defaults }
 let dirty = true,
   current = -1,
@@ -78,10 +79,6 @@ let dirty = true,
   split = 0.5,
   photoReady = false,
   station = 2
-const keys = new Set()
-let joyX = 0,
-  joyY = 0,
-  drag = null
 const points = []
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const deg = Math.PI / 180
@@ -120,6 +117,7 @@ function banner() {
       ]
 }
 function setMeasure(on) {
+  if (on) controls.release()
   measuring = on
   points.length = 0
   $('#measure').classList.toggle('active', on)
@@ -185,6 +183,7 @@ const hotspots = rooms.map(({ name, id }) => {
 icons()
 const ray = new Raycaster()
 function showHotspots() {
+  if (document.pointerLockElement === canvas) return
   const seen = []
   for (const { id, btn, point } of hotspots) {
     btn.hidden = true
@@ -230,6 +229,7 @@ function toggleCompare(on) {
     openDialog('overview')
     return
   }
+  controls.release()
   comparing = on
   setMeasure(false)
   $('#compare').classList.toggle('active', on)
@@ -268,8 +268,7 @@ function reset() {
   jump(2)
 }
 function openDialog(kind) {
-  release()
-  if (document.pointerLockElement) document.exitPointerLock()
+  controls.release()
   modal.className = kind
   $('h2').textContent = {
     switch: '切换房间',
@@ -301,12 +300,13 @@ function openDialog(kind) {
     panel.innerHTML =
       [
         ['eye', '视点高度', 1.1, 1.95, 0.01, ' m'],
+        ['sensitivity', '转头灵敏度', 0.3, 2.5, 0.05, '×'],
         ['speed', '行走速度', 0.6, 3.2, 0.1, ' m/s'],
         ['brightness', '画面亮度', 0.65, 1.65, 0.05, '×'],
       ]
         .map(
           ([k, label, min, max, step, unit]) =>
-            `<label for="${k}">${label}<output>${options[k].toFixed(2)}${unit}</output></label><input type="range" id="${k}" min="${min}" max="${max}" step="${step}" data-unit="${unit}" value="${options[k]}" ${comparing && k !== 'brightness' ? 'disabled' : ''}>`,
+            `<div><label for="${k}">${label}<output>${options[k].toFixed(2)}${unit}</output></label><input type="range" id="${k}" min="${min}" max="${max}" step="${step}" data-unit="${unit}" value="${options[k]}" ${comparing && (k === 'eye' || k === 'speed') ? 'disabled' : ''}></div>`,
         )
         .join('') +
       `<label>显示房间跳转标记<input type="checkbox" id="pins" ${options.pins ? 'checked' : ''}></label>
@@ -328,7 +328,8 @@ function openDialog(kind) {
     panel.innerHTML = `
       <p>宜昌银河中南里 · 135-1 户型<br>约 135.29 m² 建筑面积 · 四室两厅两卫</p>
       <h3>移动与观察</h3>
-      <p>拖动画面环视，用 WASD、方向键或摇杆移动。按住 Shift 快走。电脑上双击画面可锁定鼠标，按 Esc 释放。</p>
+      <p>电脑上单击画面后，直接移动鼠标转头。用 WASD 或方向键移动，Shift 快走，Esc 释放鼠标。也可以按住鼠标拖动画面环视。</p>
+      <p>手机上用左下摇杆走路，同时在右侧滑动转头。摇杆推得越远，移动越快。可在设置中调整转头灵敏度。</p>
       <p>点选地面标记或房间缩略图跳转。按 M 展开户型图，R 回到客餐厅。设备平台隔着高窗台，请从户型图进入或离开。</p>
       <h3>核对模型</h3>
       <p>${hasTour ? '实景对照固定在相近机位。左右拖动分界线，拖动画面可同步环视，切换房间可更换机位。' : '可从三维俯瞰核对房间布局。'}测距时依次点击两个建筑表面，可查看模型中的三维直线距离。</p>
@@ -368,109 +369,54 @@ document.onfullscreenchange = () => {
   icons()
 }
 
-function look(dx, dy) {
-  pos.heading += dx
-  pos.pitch = clamp(pos.pitch - dy, -1.49, 1.49)
-  dirty = true
-}
-canvas.onpointerdown = (e) => {
-  if (document.pointerLockElement || drag) return
-  canvas.setPointerCapture(e.pointerId)
-  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }
-}
-canvas.onpointermove = (e) => {
-  if (drag?.id !== e.pointerId || document.pointerLockElement) return
-  const dx = e.clientX - drag.x,
-    dy = e.clientY - drag.y
-  if (!drag.moved && Math.hypot(dx, dy) < 3) return
-  const scale = ((view.camera.fov * deg) / canvas.clientHeight) * 1.4
-  look(-dx * scale, -dy * scale)
-  drag.x = e.clientX
-  drag.y = e.clientY
-  drag.moved = true
-}
-canvas.onpointerup = (e) => {
-  if (drag?.id !== e.pointerId) return
-  if (!drag.moved && measuring) {
-    const hit = view.pick(e.clientX, e.clientY)
-    if (hit) {
-      if (points.length === 2) points.length = 0
-      points.push(hit.point)
-      dirty = true
-      banner()
-    } else {
+const controls = bindControls({
+  canvas,
+  stick: $('#stick'),
+  pins: $('#hotspots'),
+  start: $('#startLook'),
+  refresh: () => {
+    dirty = true
+  },
+  isWalking: () => !measuring && !comparing && !modal.open,
+  look(dx, dy) {
+    pos.heading += dx * options.sensitivity
+    pos.pitch = clamp(pos.pitch - dy * options.sensitivity, -1.49, 1.49)
+    dirty = true
+  },
+  tap(x, y) {
+    if (!measuring) return
+    const hit = view.pick(x, y)
+    if (!hit) {
       $('#notice').textContent = '未选中实体，请点选墙面、地面或窗框'
+      return
     }
-  }
-  drag = null
-}
-canvas.onlostpointercapture = (e) => {
-  if (drag?.id === e.pointerId) drag = null
-}
-canvas.ondblclick = (e) => {
-  if (!measuring && !comparing && canvas.requestPointerLock && matchMedia('(pointer:fine)').matches) {
-    canvas.requestPointerLock()?.catch(() => {})
-  }
-}
-document.onmousemove = (e) => {
-  if (document.pointerLockElement === canvas) look(e.movementX * 0.0025, e.movementY * 0.0025)
-}
-const stick = $('#stick')
-function steer(e) {
-  const r = stick.getBoundingClientRect(),
-    dx = e.clientX - r.left - r.width / 2,
-    dy = e.clientY - r.top - r.height / 2
-  const length = Math.max(r.width * 0.31, Math.hypot(dx, dy))
-  joyX = dx / length
-  joyY = dy / length
-  $('#nub').style.transform = `translate(${joyX * 81}%,${joyY * 81}%)`
-}
-stick.onpointerdown = (e) => {
-  stick.setPointerCapture(e.pointerId)
-  steer(e)
-}
-stick.onpointermove = (e) => {
-  if (stick.hasPointerCapture(e.pointerId)) steer(e)
-}
-stick.onlostpointercapture = () => {
-  joyX = joyY = 0
-  $('#nub').style.transform = 'none'
-}
-function release() {
-  keys.clear()
-  drag = null
-  stick.onlostpointercapture()
-}
-window.onblur = release
-window.onkeydown = (e) => {
-  if (modal.open) return
-  if (e.ctrlKey || e.metaKey || e.altKey) return
-  keys.add(e.code)
-  if (e.repeat) return
+    if (points.length === 2) points.length = 0
+    points.push(hit.point)
+    dirty = true
+    banner()
+  },
+})
+window.addEventListener('keydown', (e) => {
+  if (modal.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
   if (e.code === 'KeyM') openDialog('plan')
   if (e.code === 'KeyR') reset()
   if (e.code === 'Escape') {
     if (comparing) toggleCompare(false)
     if (measuring) setMeasure(false)
   }
-}
-window.onkeyup = (e) => keys.delete(e.code)
+})
 window.onresize = () => {
   view.resize()
   dirty = true
 }
-const held = (...codes) => +codes.some((k) => keys.has(k))
 let last = performance.now()
 function frame(t) {
   const dt = clamp((t - last) / 1000, 0, 0.1)
   last = t
   if (!comparing && !modal.open) {
-    const forward = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') - joyY
-    const right = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft') + joyX
+    const { forward, right, fast } = controls.motion()
     if (forward || right) {
-      const len =
-        (options.speed * dt * (held('ShiftLeft', 'ShiftRight') ? 1.8 : 1)) /
-        Math.max(1, Math.hypot(forward, right))
+      const len = (options.speed * dt * (fast ? 1.8 : 1)) / Math.max(1, Math.hypot(forward, right))
       const s = Math.sin(pos.heading),
         c = Math.cos(pos.heading)
       move(pos, (s * forward + c * right) * len, (-c * forward + s * right) * len)
