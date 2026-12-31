@@ -2,12 +2,24 @@ import { boxes, slabs, pipes } from './house.js'
 import { rooms, roomAt } from './places.js'
 const radius = 0.185
 const blockers = boxes.filter((b) => b.solid && b.bounds[1] < 1.95 && b.bounds[4] > 0)
+const overhead = boxes.filter((b) => b.bounds[1] >= 1.95)
 const drains = pipes.filter((p) => p.top > 0.3)
 const distance = (a, l, r) => Math.max(l - a, 0, a - r)
 
 export function ground(x, z) {
   const tile = slabs.find(({ bounds: [a, , b, A, , B] }) => a <= x && x <= A && b <= z && z <= B)
   return tile?.bounds[4] ?? 0
+}
+// Include lintels, soffits and exposed services, even those with no
+// horizontal collision. Check the full player radius before entering a bay.
+export function ceiling(x, z) {
+  let height = Infinity
+  for (const {
+    bounds: [a, y, b, A, , B],
+  } of overhead) {
+    if (y < height && distance(x, a, A) ** 2 + distance(z, b, B) ** 2 < radius ** 2) height = y
+  }
+  return height
 }
 export function clear(x, z) {
   if (!roomAt(x, z)) return false

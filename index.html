@@ -13,14 +13,14 @@
   <body>
     <canvas
       id="scene"
-      aria-label="点击进入第一人称，鼠标环视，WASD 移动，Esc 释放鼠标。触屏左手摇杆移动，右手滑动环视"
+      aria-label="点击进入第一人称，鼠标环视，WASD 移动，空格跳跃，Esc 释放鼠标。触屏左手摇杆移动，右手滑动环视"
     ></canvas>
     <div id="shade"></div>
     <div id="hotspots"></div>
     <div id="reticle" aria-hidden="true"></div>
     <div id="lockHelp" class="glass">
-      <kbd>WASD</kbd>移动 <kbd>Shift</kbd>快跑 <kbd>C</kbd>蹲下 <kbd>右键</kbd>放大 <kbd>M</kbd>户型图
-      <kbd>Esc</kbd>释放鼠标
+      <kbd>WASD</kbd>移动 <kbd>Shift</kbd>快跑 <kbd>空格</kbd>跳跃 <kbd>C</kbd>蹲下 <kbd>右键</kbd>放大
+      <kbd>M</kbd>户型图 <kbd>Esc</kbd>释放鼠标
     </div>
     <svg id="dimension" hidden>
       <line />
@@ -85,6 +85,20 @@
       <i data-lucide="chevron-down"></i><i data-lucide="chevron-left"></i>
       <div id="nub"></div>
     </div>
+    <button type="button" id="jump" class="glass" aria-label="跳跃">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M6 10l6-6 6 6M12 4v12M5 20h14" />
+      </svg>
+      跳跃
+    </button>
     <dialog id="modal">
       <div class="dialogTitle">
         <h2></h2>

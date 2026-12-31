@@ -1,12 +1,24 @@
 // Keep an independent owner for each thumb. A cancelled gesture, lost
 // capture, or switch to another tab must always stop ongoing movement.
-export function bindControls({ canvas, stick, pins, start, isWalking, look, tap, refresh, stop }) {
+export function bindControls({
+  canvas,
+  stick,
+  jumpButton,
+  pins,
+  start,
+  isWalking,
+  look,
+  tap,
+  refresh,
+  stop,
+}) {
   const keys = new Set()
   const thumb = stick.querySelector('#nub')
   const locked = () => document.pointerLockElement === canvas
   const body = document.body
   let drag = null
   let stickId = null
+  let jumpPending = false
   let focus = false,
     pushing = false
   let joyX = 0,
@@ -33,6 +45,7 @@ export function bindControls({ canvas, stick, pins, start, isWalking, look, tap,
   }
   function clearInput() {
     keys.clear()
+    jumpPending = false
     drag = null
     stopStick()
     focus = false
@@ -171,12 +184,32 @@ export function bindControls({ canvas, stick, pins, start, isWalking, look, tap,
     })
   }
 
+  // Queue the press until the next frame, even if released immediately.
+  // A separate touch can jump while the other fingers steer and look.
+  function requestJump() {
+    if (isWalking()) jumpPending = true
+  }
+  jumpButton.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return
+    e.preventDefault()
+    requestJump()
+  })
+  jumpButton.addEventListener('click', (e) => {
+    if (e.detail === 0) requestJump()
+  })
+
   window.addEventListener('blur', release)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) release()
   })
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return
+    if (e.code === 'Space' && isWalking()) {
+      if (!locked() && e.target.closest?.('button')) return
+      e.preventDefault()
+      if (!e.repeat) requestJump()
+      return
+    }
     if (e.code === 'Escape' && locked()) release()
     if (e.code.startsWith('Arrow')) e.preventDefault()
     keys.add(e.code)
@@ -184,7 +217,10 @@ export function bindControls({ canvas, stick, pins, start, isWalking, look, tap,
   window.addEventListener('keyup', (e) => keys.delete(e.code))
   const held = (...codes) => +codes.some((k) => keys.has(k))
   function motion() {
+    const jump = jumpPending && isWalking()
+    jumpPending = false
     return {
+      jump,
       forward: held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') - joyY,
       right: held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft') + joyX,
       fast: pushing || held('ShiftLeft', 'ShiftRight'),

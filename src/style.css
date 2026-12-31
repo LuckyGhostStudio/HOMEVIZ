@@ -863,7 +863,7 @@ input[type='checkbox'] {
     opacity: 0.22;
   }
 }
-@media (max-width: 940px) {
+@media (max-width: 1040px) {
   .playing #lockHelp {
     top: 18px;
     bottom: auto;
@@ -874,7 +874,7 @@ input[type='checkbox'] {
     margin-right: 3px;
   }
 }
-@media (max-width: 515px) {
+@media (max-width: 545px) {
   .playing #lockHelp {
     display: none;
   }
@@ -898,7 +898,37 @@ input[type='checkbox'] {
   display: none;
 }
 
-/* Leave the right half clear for continuous camera drags on touchscreens. */
+#jump {
+  display: none;
+  position: fixed;
+  right: max(30px, calc(env(safe-area-inset-right) + 16px));
+  bottom: calc(var(--bottom) + 126px);
+  width: 64px;
+  height: 64px;
+  flex-direction: column;
+  border-radius: 50%;
+  border: 1px solid #fffa;
+  background: #1a1d1e70;
+  font-size: 12px;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+#jump svg {
+  width: 24px;
+  height: 24px;
+}
+.touch:not(.measuring, .comparing, .playing) #jump {
+  display: flex;
+}
+.airborne #jump {
+  border-color: var(--accent);
+  color: #ffd6b9;
+}
+@media (orientation: landscape) {
+  #jump {
+    bottom: calc(var(--bottom) + 38px);
+  }
+}
 .touch #stick {
   right: auto;
   left: max(24px, calc(env(safe-area-inset-left) + 12px));
@@ -948,6 +978,9 @@ input[type='checkbox'] {
   }
 }
 @media (max-width: 365px) {
+  #jump {
+    bottom: calc(var(--bottom) + 140px);
+  }
   .touch #mini {
     width: 116px;
     padding: 8px;

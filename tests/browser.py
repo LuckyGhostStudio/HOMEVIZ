@@ -59,6 +59,25 @@ def touch(kind, *points):
     })
 
 
+def record_jumps():
+    page.evaluate("""() => {
+        window.jumpCount = 0
+        window.jumpObserver?.disconnect()
+        let flying = false
+        window.jumpObserver = new MutationObserver(() => {
+            const next = document.body.classList.contains('airborne')
+            if (!flying && next) window.jumpCount++
+            flying = next
+        })
+        window.jumpObserver.observe(document.body, {attributes:true, attributeFilter:['class']})
+    }""")
+
+
+def check_landing():
+    page.wait_for_function("window.jumpCount && !document.body.classList.contains('airborne')")
+    assert page.evaluate('window.jumpCount') == 1
+
+
 def check_thumbs(width, height):
     page.set_viewport_size({'width': width, 'height': height})
     page.tap('#reset')
@@ -79,7 +98,19 @@ def check_thumbs(width, height):
     touch('End', (2, a + 48, b - 12))
     frames()
     assert math.dist(marker()[:2], walking[:2]) > 0.001
+    # With the left stick held, use the right thumb for a jump.
+    j = page.locator('#jump').bounding_box()
+    jx, jy = j['x'] + j['width']/2, j['y'] + j['height']/2
+    assert jx > width/2 and jy > height/2
+    assert page.evaluate("([x,y]) => document.elementFromPoint(x,y)?.closest('#jump') !== null", [jx,jy])
+    record_jumps()
+    walking = marker()
+    touch('Start', (1, x, y - 25), (3, jx, jy))
+    touch('End', (3, jx, jy))
+    frames()
+    assert math.dist(marker()[:2], walking[:2]) > .001
     touch('End')
+    check_landing()
     frames()
     page.wait_for_timeout(80)
     frames()
@@ -87,7 +118,7 @@ def check_thumbs(width, height):
     frames()
     assert stopped == marker()
     assert page.evaluate('!document.pointerLockElement')
-    print('PASS', width, height, 'two-thumb walk, look and release', flush=True)
+    print('PASS', width, height, 'two-thumb walk, look, jump and release', flush=True)
 
 
 with sync_playwright() as p:
@@ -123,6 +154,13 @@ with sync_playwright() as p:
     focused = marker()[2] - before[2]
     assert 0 < focused < rotation * .85, (rotation, focused)
     page.mouse.up(button='right')
+    record_jumps()
+    page.keyboard.down('Space')
+    check_landing()
+    page.keyboard.down('Space')  # OS key repeat after landing
+    frames()
+    assert page.evaluate('window.jumpCount') == 1
+    page.keyboard.up('Space')
     page.keyboard.down('w')
     frames()
     page.keyboard.up('w')
@@ -184,7 +222,7 @@ with sync_playwright() as p:
     frames()
     assert marker()[2] != old[2]
     page.context.close()
-    print('PASS desktop mouse lock, keyboard, drag fallback, navigation, measurement and settings', flush=True)
+    print('PASS desktop mouse lock, keyboard, jump, drag fallback, navigation, measurement and settings', flush=True)
 
     page = visit(browser, 390, 844, mobile=True)
     session = page.context.new_cdp_session(page)
@@ -207,6 +245,10 @@ with sync_playwright() as p:
     page.wait_for_function("document.querySelector('#current').innerText=='北次卧 2'")
     check_thumbs(390, 844)
     check_thumbs(844, 390)
+    page.tap('#measure')
+    assert not page.is_visible('#jump')
+    page.tap('#measure')
+    assert page.is_visible('#jump')
     page.tap('#settings')
     assert page.locator('#modal').evaluate('el => el.scrollHeight <= el.clientHeight')
     assert not errors, errors

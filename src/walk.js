@@ -1,4 +1,9 @@
-import { ground, move } from './motion.js'
+import { ceiling, ground, move } from './motion.js'
+
+// A standing jump peaks at 37 cm and lasts just under half a second.
+const launchSpeed = 3.05,
+  gravity = 12.5,
+  crown = 0.115
 
 // Movement lives in camera-local axes. Turning always changes direction on
 // the current frame, even at a sprint. The mouse itself has no easing.
@@ -10,7 +15,13 @@ export function createWalker() {
     height = 0,
     zoom = 1
 
+  let airborne = false,
+    vertical = 0,
+    landingTime = 0
+
   function reset() {
+    airborne = false
+    vertical = landingTime = 0
     side = forward = phase = bob = height = 0
     zoom = 1
   }
@@ -19,6 +30,11 @@ export function createWalker() {
     if (dt <= 0) return false
     const { speed, eye, effects } = options
     const { crouch, focus, fast } = input
+    if (input.jump && !airborne && !crouch) {
+      airborne = true
+      vertical = launchSpeed
+      landingTime = 0
+    }
     const sprint = fast && !crouch && !focus
     const pace = speed * (crouch ? 0.48 : focus ? 0.55 : sprint ? 1.75 : 1)
     const length = Math.hypot(input.forward, input.right)
@@ -50,25 +66,51 @@ export function createWalker() {
     const travel = Math.hypot(pos.x - oldX, pos.z - oldZ)
     const stride = Math.min(1.45, travel / (speed * dt))
     const animated = effects && !focus && !crouch
+    // Integrate feet in world coordinates, so crossing onto the balcony
+    // or a recessed bathroom floor changes the landing, not the trajectory.
+    const floor = ground(pos.x, pos.z)
+    let level = pos.level
+    if (airborne) {
+      level += (vertical - (gravity * dt) / 2) * dt
+      vertical -= gravity * dt
+      const limit = ceiling(pos.x, pos.z) - eye - crown
+      if (level > limit) {
+        level = limit
+        vertical = Math.min(0, vertical)
+      }
+      if (level <= floor) {
+        level = floor
+        airborne = false
+        vertical = 0
+        landingTime = animated ? 0.16 : 0
+      }
+    } else {
+      level = damp(level, floor, 16, dt)
+    }
     // Drive footsteps from actual distance, never from keys held against a wall.
-    phase = (phase + (travel * Math.PI * 2) / 0.81) % (2 * Math.PI)
-    const nextBob = damp(bob, animated ? Math.sin(phase) * 0.009 * stride : 0, 29, dt)
+    if (!airborne) phase = (phase + (travel * Math.PI * 2) / 0.81) % (2 * Math.PI)
+    landingTime = Math.max(0, landingTime - dt)
+    const landing = 0.022 * Math.sin((Math.PI * landingTime) / 0.16)
+    const step = airborne ? 0 : Math.sin(phase) * 0.009 * stride
+    const nextBob = damp(bob, animated ? step - landing : 0, 29, dt)
     const nextHeight = damp(height, crouch ? -Math.min(0.53, eye - 0.9) : 0, 20, dt)
     const targetZoom = focus ? 1.65 : 1 - (animated && sprint ? 0.05 * Math.min(1, stride) : 0)
     const nextZoom = damp(zoom, targetZoom, focus ? 26 : 18, dt)
-    const floor = damp(pos.level, ground(pos.x, pos.z), 16, dt)
     const changed =
-      travel > 0 || bob !== nextBob || height !== nextHeight || zoom !== nextZoom || pos.level !== floor
+      travel > 0 || bob !== nextBob || height !== nextHeight || zoom !== nextZoom || pos.level !== level
     bob = nextBob
     height = nextHeight
     zoom = nextZoom
-    pos.level = floor
+    pos.level = level
     return changed
   }
 
   return {
     advance,
     reset,
+    get airborne() {
+      return airborne
+    },
     get eyeOffset() {
       return height + bob
     },

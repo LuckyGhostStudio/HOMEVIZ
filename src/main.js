@@ -126,7 +126,7 @@ function updateMap() {
     el.setAttribute('transform', `translate(${pos.x} ${pos.z}) rotate(${pos.heading / deg})`)
   }
 }
-function jump(id) {
+function goToRoom(id) {
   modal.close()
   if (comparing) {
     openStation(id)
@@ -208,7 +208,7 @@ const hotspots = rooms.map(({ name, id }) => {
   const btn = document.createElement('button')
   btn.className = 'pin'
   btn.innerHTML = `<span>${name}<i data-lucide="chevron-right"></i></span>`
-  btn.onclick = () => jump(id)
+  btn.onclick = () => goToRoom(id)
   $('#hotspots').append(btn)
   const [x, z] = locations[id]
   return { id, btn, point: new Vector3(x, ground(x, z) + 0.095, z) }
@@ -298,7 +298,7 @@ divider.onpointermove = (e) => {
 function reset() {
   if (comparing) toggleCompare(false)
   setMeasure(false)
-  jump(2)
+  goToRoom(2)
 }
 function openDialog(kind) {
   controls.release()
@@ -364,8 +364,8 @@ function openDialog(kind) {
     panel.innerHTML = `
       <p>宜昌银河中南里 · 135-1 户型<br>约 135.29 m² 建筑面积 · 四室两厅两卫</p>
       <h3>移动与观察</h3>
-      <p>电脑上单击画面后，直接移动鼠标转头。用 WASD 或方向键移动，按住 Shift 快跑、C 蹲下、鼠标右键放大观察。Esc 释放鼠标。也可以按住鼠标拖动画面环视。</p>
-      <p>手机上用左下摇杆走路，同时在右侧滑动转头。轻推慢走，向上推过摇杆外圈快跑。可在设置中调整转头灵敏度。</p>
+      <p>电脑上单击画面后，直接移动鼠标转头。用 WASD 或方向键移动，按空格跳跃，按住 Shift 快跑、C 蹲下、鼠标右键放大观察。Esc 释放鼠标。也可以按住鼠标拖动画面环视。</p>
+      <p>手机上用左下摇杆走路，同时在右侧滑动转头。轻推慢走，向上推过摇杆外圈快跑，点右下角「跳跃」起跳。可在设置中调整转头灵敏度。</p>
       <p>点选地面标记或房间缩略图跳转。按 M 展开户型图，R 回到客餐厅。设备平台隔着高窗台，请从户型图进入或离开。</p>
       <h3>核对模型</h3>
       <p>${hasTour ? '实景对照固定在相近机位。左右拖动分界线，拖动画面可同步环视，切换房间可更换机位。' : '可从三维俯瞰核对房间布局。'}测距时依次点击两个建筑表面，可查看模型中的三维直线距离。</p>
@@ -375,11 +375,11 @@ function openDialog(kind) {
 }
 panel.onclick = (e) => {
   const el = e.target.closest('[data-id]')
-  if (el) jump(Number(el.dataset.id))
+  if (el) goToRoom(Number(el.dataset.id))
 }
 panel.onkeydown = (e) => {
   if (e.target.matches('g[data-id]') && (e.key === 'Enter' || e.key === ' '))
-    jump(Number(e.target.dataset.id))
+    goToRoom(Number(e.target.dataset.id))
 }
 modal.onclick = (e) => {
   if (e.target === modal) {
@@ -408,10 +408,13 @@ document.onfullscreenchange = () => {
 const controls = bindControls({
   canvas,
   stick: $('#stick'),
+  jumpButton: $('#jump'),
   pins: $('#hotspots'),
   start: $('#startLook'),
   stop() {
     walker.reset()
+    if (!comparing) pos.level = ground(pos.x, pos.z)
+    document.body.classList.remove('airborne')
     dirty = true
   },
   refresh: () => {
@@ -454,9 +457,11 @@ let last = performance.now()
 function frame(t) {
   const dt = clamp((t - last) / 1000, 0, 0.1)
   last = t
-  if (!comparing && !modal.open) {
+  if (!comparing && !modal.open && dt > 0) {
     const input = controls.motion()
+    const wasAirborne = walker.airborne
     if (walker.advance(pos, input, options, dt)) dirty = true
+    if (wasAirborne !== walker.airborne) document.body.classList.toggle('airborne', walker.airborne)
   }
   if (view.adapt(t, dirty) || dirty) {
     view.draw(
