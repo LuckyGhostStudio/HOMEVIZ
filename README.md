@@ -1,0 +1,80 @@
+# HOMEVIZ · 银河中南里 135-1
+
+宜昌银河中南里 135-1 户型的可编辑毛坯模型。以米为单位，从同一组尺寸生成 Three.js 网页、碰撞体、灯光贴图和 Blender 工程。首版只做空间复核，未加入装修。
+
+![毛坯模型去顶俯瞰](src/assets/cutaway.webp)
+
+## 打开漫游
+
+使用 Node.js 22.12+ 或 24，已在 Node.js 24、Chromium 和 Blender 4.3.2 下验证。
+
+```sh
+npm ci
+npm run dev
+```
+
+用支持 WebGL 2 的浏览器打开 Vite 显示的地址。执行 `npm run build` 可得到可离线使用的 `dist/index.html`，贴图、脚本和样式全部内嵌。也可以将这个文件放到静态站点。
+
+- 从客餐厅出发。按 WASD 或方向键移动，Shift 加速。拖动环视，双击锁定鼠标，Esc 释放。触屏可同时使用右下摇杆和另一根手指环视。
+- 点击地面标记、房间缩略图或户型图跳转。M 展开户型图，R 回到客餐厅。设备平台隔着高窗台，须用房间选择器进出。
+- 测距依次点选两个表面，读数是两点间三维直线距离，包含高度差。标注到厘米仅为方便比对。设置中可调视点高度、步速、曝光和地面标记。
+- 在带实拍的本地版本里，点击「实景对照」后固定机位。左侧为实拍，右侧为模型。拖动分界线或拖动画面同步转头，通过「切换房间」查看其他点位。退出对照回到之前的漫游位置。
+
+## 校准记录
+
+两张户型资料属于同一套营销图，建筑面积约 135.29 m²，含公摊等口径差异，不能用来反推室内净面积。按北次卧、南次卧名称约定图上方为北。实景中从玄关面向阳台，厨房在右，通往四间卧室的走廊在左，因此沿水平方向镜像原图。原图中的家具、厨房改造和打通阳台不属于毛坯状态。
+
+| 参数 | 模型采用值 | 来源或限制 |
+|---|---|---|
+| 南侧轴线 | 1.80 + 7.20 + 3.30 + 3.60 = 15.90 m | 清晰图横向尺寸链，镜像后从左到右 |
+| 北侧轴线 | 4.00 + 2.10 + 3.00 + 3.10 + 2.30 = 14.50 m | 北侧不含厨房一端的外伸部分 |
+| 南北轴线 | 1.10 + 0.80 + 3.00 + 4.40 + 0.80 + 1.45 = 11.55 m | 含前厅外缘和阳台的标称轴距 |
+| 阳台 | 总开间 9.00 m，进深约 2.25 m | 横跨厨房与客餐厅，单独建模梁、墙垛、厨房小窗及带蓝色保护膜的栏杆 |
+| 客厅至阳台开口 | 约 3.00 × 2.28 m | 从玄关、客餐厅和阳台视图中的墙角、洞口上下沿进行透视拟合后收窄 |
+| 厨房洞口 | 约 2.09 × 2.32 m | 根据客餐厅回望厨房视图校准 |
+| 层内净高、常用墙厚 | 2.76 m、0.16–0.20 m | 影像和图纸估计，无现场量尺 |
+| 飘窗及设备平台 | 卧室窗台约 0.59 m，平台窗台约 0.88 m | 北次卧 2 的窗洞外是独立设备平台，另三间卧室有三分格飘窗 |
+| 降板 | 公卫约 0.19 m，主卫约 0.21 m，阳台约 0.045 m | 有可见高差，数值待测 |
+
+13 处全景点包括前厅、玄关、客餐厅、大阳台、厨房、北次卧、北次卧 2、设备平台、过道、南次卧、公卫、主卧、主卫。逐一对照了门窗、走廊通视、梁、护栏和立管。虚拟相机位置和朝向由实景估算，广角边缘会有视差。前厅建到入户门外的电梯平台，未延伸公共走廊。窗外景观、日照、施工标记和部分管线为示意，省略施工人员、临时材料堆。墙体未做承重判别。
+
+**建议复测** 先量客餐厅净高、两侧净宽和阳台洞口的宽高及两侧墙垛，再量过道净宽、各门洞距最近墙角的距离、飘窗和卫生间高差。模型不作为拆改、施工放样或下单依据。
+
+## 模型维护
+
+- `src/house.js` 定义实体，X 向右，Y 向上，Z 向南。X 原点在厨房外墙轴线，Z 原点在北卧飘窗内侧轴线。Blender 坐标为 (X, −Z, Y)。
+- `src/places.js` 保存房间范围、漫游出生点、实拍相机坐标与朝向。调整墙体时同步复核此处和 `src/map.js` 中的尺寸线。
+- `src/atlas.js` 与 `tools/daylight.cpp` 给墙面和楼板分配光照贴图，离线采样天光、日照、遮挡和漫反射。修改几何后须重新烘焙，再重载网页。
+- Blender 工程按墙体、楼板、梁、门窗、护栏、管线等分组。为便于俯看，顶板、相机和远景组默认在视口隐藏，可在大纲中打开。渲染保留顶板。打开 08 Cameras 可切换核对机位。网页与 Blender 的着色方式不同，尺寸同源。
+
+仓库内已有网页所需资源。重新生成时，需要 g++ 及 OpenMP、ImageMagick、Blender 4.3 和 Node.js。以下命令在仓库根目录执行，Blender 和网页的生成结果分别位于 `.generated/` 与 `dist/`。
+
+```sh
+bash tools/bake.sh 192
+blender -b -t 4 --python-exit-code 1 -P tools/blender.py
+blender -b .generated/HOMEVIZ.blend -t 4 --python-exit-code 1 -P tools/cutaway.py
+convert .generated/cutaway.png -resize 1400x -quality 92 src/assets/cutaway.webp
+npm test
+npm run build
+```
+
+只生成 Blender 工程时可用 `node tools/export.mjs` 代替烘焙。可选浏览器测试需要 Python Playwright 和 Chromium，可将浏览器路径设在 `CHROMIUM`。启动开发服务器后运行以下命令。
+
+```sh
+python3 tests/browser.py
+python3 tools/thumbnails.py
+mogrify -path src/assets/rooms -format webp -resize 300x -quality 86 .generated/rooms/*.png
+```
+
+## 本地实拍资料
+
+仓库与标准构建不含实拍和访问链接。可为获授权的全景照片生成单独的本地文件。先运行 `npm run build`，再执行 `node tools/private-tour.mjs /path/to/photos /path/outside/project/local.html`。照片目录按场景序号 0 到 12 分组，每组含 90° 正方形立方体贴图 f、r、b、l、u、d，各自为小写文件名加 .jpg。带实拍的网页本身包含原始画面，请按照片的授权范围保管。
+
+## 资产
+
+程序使用 Three.js、Lucide 和 Vite。材质及室外参考环境来自 [Poly Haven](https://polyhaven.com/license)（CC0），转换为 WebP 后随工程提供。
+
+- [Spruit Sunrise](https://polyhaven.com/a/spruit_sunrise) · Greg Zaal
+- [Concrete Layers 02](https://polyhaven.com/a/concrete_layers_02) 和 [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02) · Rob Tuytel
+- [Concrete Wall 008](https://polyhaven.com/a/concrete_wall_008) · Charlotte Baglioni、Dario Barresi
+- [Scuffed Cement](https://polyhaven.com/a/scuffed_cement) · Dimitrios Savva、Dario Barresi

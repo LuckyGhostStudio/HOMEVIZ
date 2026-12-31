@@ -1,0 +1,174 @@
+import { boxes } from './house.js'
+import * as T from 'three'
+import { panorama } from './compare.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { faces, width, height, baked } from './atlas.js'
+import { pipes } from './house.js'
+import light from './assets/daylight.webp'
+import aggregate from './assets/grey_plaster_02.webp'
+import form from './assets/concrete_wall_008.webp'
+import cement from './assets/scuffed_cement.webp'
+import plaster from './assets/concrete_layers_02.webp'
+import outside from './assets/sky.webp'
+import vertexShader from './surface.vert?raw'
+import fragmentShader from './surface.frag?raw'
+import skyShader from './sky.frag?raw'
+
+const types = [...baked, 'frame', 'metal', 'pvc', 'utility', 'blue', 'frost', 'glass', 'outside']
+function buildShell(glazing) {
+  const points = [],
+    normals = [],
+    uv = [],
+    kinds = [],
+    indices = []
+  for (const f of faces) {
+    if ((f.mat === 'glass') !== glazing) continue
+    const { axis, u, v, bounds, sign } = f
+    if (hiddenEnd(f)) continue
+    const offset = points.length / 3
+    for (const corner of [0, 1, 3, 2]) {
+      const right = corner & 1,
+        up = corner >> 1
+      const p = [0, 0, 0],
+        n = [0, 0, 0]
+      p[axis] = bounds[axis + (sign > 0 ? 3 : 0)]
+      p[u] = bounds[u + 3 * right]
+      p[v] = bounds[v + 3 * up]
+      n[axis] = sign
+      points.push(...p)
+      normals.push(...n)
+      uv.push((f.x + f.w * right) / width, 1 - (f.y + f.h * up) / height)
+      kinds.push(types.indexOf(f.mat))
+    }
+    const tris = sign > 0 ? [0, 1, 2, 2, 3, 0] : [2, 1, 0, 0, 3, 2]
+    indices.push(...tris.map((i) => offset + i))
+  }
+  const g = new T.BufferGeometry()
+  for (const [name, values, size] of [
+    ['position', points, 3],
+    ['normal', normals, 3],
+    ['uv', uv, 2],
+    ['kind', kinds, 1],
+  ]) {
+    g.setAttribute(name, new T.Float32BufferAttribute(values, size))
+  }
+  g.setIndex(indices)
+  return g
+}
+function plumbing() {
+  const parts = []
+  for (const p of pipes) {
+    const cylinder = (r, y, Y) => {
+      const g = new T.CylinderGeometry(r, r, Y - y, 24).translate(p.x, (y + Y) * 0.5, p.z)
+      g.setAttribute(
+        'kind',
+        new T.Float32BufferAttribute(Array(g.attributes.position.count).fill(types.indexOf(p.mat)), 1),
+      )
+      parts.push(g)
+    }
+    cylinder(p.r, p.base, p.top)
+    if (p.top - p.base > 1)
+      for (const y of [p.base + 0.08, 1.68, p.top - 0.18]) {
+        cylinder(p.r + 0.008, y, y + 0.046)
+      }
+  }
+  return mergeGeometries(parts)
+}
+export async function createView(canvas) {
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: false,
+    powerPreference: 'high-performance',
+  })
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera(67, 1, 0.025, 100)
+  const loader = new T.TextureLoader()
+  const [atlas, grit, formwork, dust, skim, sky] = await Promise.all(
+    [light, aggregate, form, cement, plaster, outside].map((url) => loader.loadAsync(url)),
+  )
+  for (const t of [grit, formwork, dust, skim, sky]) {
+    t.wrapS = t.wrapT = T.RepeatWrapping
+    t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
+  }
+  atlas.minFilter = T.LinearFilter
+  atlas.generateMipmaps = false
+  const uniforms = { atlas, grit, formwork, dust, skim, sky, brightness: 1 }
+  for (const name in uniforms) uniforms[name] = { value: uniforms[name] }
+  const opaque = new T.ShaderMaterial({ uniforms, vertexShader, fragmentShader })
+  const glass = new T.ShaderMaterial({
+    uniforms,
+    vertexShader,
+    fragmentShader,
+    transparent: true,
+    depthWrite: false,
+  })
+  const shell = new T.Mesh(buildShell(false), opaque)
+  scene.add(shell, new T.Mesh(plumbing(), opaque), new T.Mesh(buildShell(true), glass))
+  const skybox = new T.Mesh(
+    new T.SphereGeometry(65, 40, 24),
+    new T.ShaderMaterial({
+      uniforms,
+      side: T.BackSide,
+      depthWrite: false,
+      fragmentShader: skyShader,
+      vertexShader:
+        'varying vec3 ray; void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    }),
+  )
+  scene.add(skybox)
+  const picker = new T.Raycaster()
+  function pick(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect()
+    picker.setFromCamera(
+      {
+        x: ((clientX - rect.left) / rect.width) * 2 - 1,
+        y: 1 - ((clientY - rect.top) / rect.height) * 2,
+      },
+      camera,
+    )
+    return picker.intersectObject(shell)[0]
+  }
+  function resize() {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65, Math.sqrt(2800000 / (w * h))))
+    renderer.setSize(w, h, false)
+    camera.aspect = w / h
+    camera.fov = Math.max(58, Math.min(82, (2 * Math.atan(1.18 / camera.aspect) * 180) / Math.PI))
+    camera.updateProjectionMatrix()
+  }
+  const reference = panorama()
+  function draw(pos, eye, brightness, split = 0) {
+    uniforms.brightness.value = brightness
+    camera.rotation.set(pos.pitch, -pos.heading, 0, 'YXZ')
+    camera.position.set(pos.x, pos.level + eye, pos.z)
+    skybox.position.copy(camera.position)
+    renderer.render(scene, camera)
+    if (split > 0) {
+      renderer.setScissorTest(true)
+      renderer.setScissor(0, 0, canvas.clientWidth * split, canvas.clientHeight)
+      renderer.render(reference.scene, camera)
+      renderer.setScissorTest(false)
+    }
+  }
+  resize()
+  return { draw, resize, pick, camera, scene, reference }
+}
+
+// Omit caps fully covered by a neighbouring opaque box, e.g. at lintels.
+// Otherwise coincident end faces can flicker when viewed at grazing angles.
+function hiddenEnd({ bounds: p, axis: k, u, v, id, sign }) {
+  const edge = p[k + (sign > 0 ? 3 : 0)] + sign * 0.0001
+  return boxes.some(
+    ({ bounds: q, mat }, j) =>
+      j !== id &&
+      mat !== 'glass' &&
+      q[k] <= edge &&
+      q[k + 3] >= edge &&
+      q[u] <= p[u] + 0.0001 &&
+      q[u + 3] >= p[u + 3] - 0.0001 &&
+      q[v] <= p[v] + 0.0001 &&
+      q[v + 3] >= p[v + 3] - 0.0001,
+  )
+}

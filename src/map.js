@@ -1,0 +1,67 @@
+import { walls } from './house.js'
+import { rooms, mainPassage } from './places.js'
+
+function rect([x, z, X, Z], attr = '') {
+  return `<rect x="${x}" y="${z}" width="${X - x}" height="${Z - z}" ${attr}/>`
+}
+
+function chain(start, offset, values, vertical = false) {
+  let str = ''
+  for (const n of values) {
+    const c = start + n / 2
+    str += `<path d="M${start} ${offset - 0.13}v.26m0-.13h${n}m0-.13v.26" stroke="#ffffff80" stroke-width=".018"/>
+      <text x="${c}" y="${offset - 0.12}" text-anchor="middle" font-size=".302" fill="#fffd">${Math.round(n * 1000)}</text>`
+    start += n
+  }
+  return vertical ? '<g transform="rotate(90)">' + str + '</g>' : str
+}
+
+export function plan(id, full = false) {
+  const labels = [
+    [3.5, -0.57],
+    [4.65, 1.87],
+    [5.35, 5.3],
+    [4.5, 8.6],
+    [0.87, 5.56],
+    [12.05, 1.37],
+    [9.01, 1.48],
+    [9, -0.36],
+    [10.64, 3.64],
+    [10.7, 5.96],
+    [6.45, 1.98],
+    [14.13, 5.28],
+    [14.73, 0.73],
+  ]
+  const inner = rooms
+    .map((r) => {
+      let [x, z] = labels[r.id]
+      const angle = [1, 4].includes(r.id) ? 90 : 0
+      const attr = full ? `data-id="${r.id}" tabindex="0" role="button" aria-label="${r.name}"` : ''
+      return `<g ${attr} class="room ${r.id === id ? 'selected' : ''}">
+      ${rect(r.bounds)}${r.id === 11 ? rect(mainPassage) : ''}
+      ${full ? `<text transform="translate(${x} ${z}) rotate(${angle})" text-anchor="middle" dominant-baseline="central" fill="white" font-size="${r.id === 7 ? 0.32 : 0.385}">${r.name}</text>` : ''}
+    </g>`
+    })
+    .join('')
+  const dimensions = full
+    ? chain(1.4, -2.45, [4, 2.1, 3, 3.1, 2.3]) +
+      chain(0, 10.55, [1.8, 7.2, 3.3, 3.6]) +
+      chain(-1.9, -17.25, [1.1, 0.8, 3, 4.4, 0.8, 1.45], true)
+    : ''
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="plan" viewBox="${full ? '-1.35 -3.15 19.3 14.1' : '-.4 -2.28 16.8 12.35'}">
+    ${inner}
+    <g pointer-events="none">
+      ${rect([1.8, 0.7, 3.9, 3], 'fill="#ffffff13"')}
+      <path d="M2.02 .99l1.65 1.78m0-1.78L2.02 2.77" stroke="#ffffff70" stroke-width=".06"/>
+      <g fill="#faf8f5">${walls.map(({ bounds: [x, , z, X, , Z] }) => rect([x, z, X, Z])).join('')}</g>
+      <path d="M1.5 -1.89H5.3V.69M7.5 -.78h3 M0 9.62H9" fill="none" stroke="#fff" stroke-width=".105"/>
+      <path d="M.62 7.4h.87M11.11 -.8H12.97M9.88 8.2h1.84M13.15 8.2h1.85M14.18 -.8h.92M6.43 .7h.65M8 0h2.18" stroke="#b9d7e4" stroke-width=".13"/>
+      <path d="M9 7.4h6.9M10.54 0H15.9" stroke="#fff9" stroke-width=".054"/>
+      ${dimensions}
+      <g class="locator">
+        <path d="M0 0l-1.55 -2.3Q0 -3.4 1.55 -2.3Z" fill="#ff914c" opacity=".47"/>
+        <circle r=".415" fill="#ff8640" stroke="#fff" stroke-width=".155"/>
+      </g>
+    </g>
+  </svg>`
+}
