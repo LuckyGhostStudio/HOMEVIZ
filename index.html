@@ -19,8 +19,9 @@
     <div id="hotspots"></div>
     <div id="reticle" aria-hidden="true"></div>
     <div id="lockHelp" class="glass">
-      <kbd>WASD</kbd>移动 <kbd>Shift</kbd>快跑 <kbd>空格</kbd>跳跃 <kbd>C</kbd>蹲下 <kbd>右键</kbd>放大
-      <kbd>V</kbd>毛坯对比 <kbd>B</kbd>切换装修 <kbd>G</kbd>阳台 <kbd>M</kbd>户型图 <kbd>Esc</kbd>释放鼠标
+      <kbd>WASD</kbd>移动 <kbd>Shift</kbd>快跑 <kbd>空格</kbd>跳跃 <kbd>C</kbd>蹲下
+      <kbd>右键</kbd>放大 <kbd>E</kbd>互动 <kbd>F</kbd>物品 <kbd>P</kbd>全景 <kbd>V</kbd>毛坯对比
+      <kbd>B</kbd>切换装修 <kbd>G</kbd>阳台 <kbd>M</kbd>户型图 <kbd>Esc</kbd>释放鼠标
     </div>
     <svg id="dimension" hidden>
       <line />
@@ -44,8 +45,12 @@
       <div id="project">银河中南里<span>135-1 户型</span></div>
       <div id="themes" class="glass" role="group" aria-label="切换装修方案 (V)">
         <button id="bare" aria-pressed="false" title="毛坯原貌 (V)"><i></i>毛坯</button>
-        <button id="oak" aria-pressed="true" title="全屋方案 01 · 现代原木 (B)"><i></i>现代原木</button>
-        <button id="minimal" aria-pressed="false" title="全屋方案 02 · 现代简约 (B)"><i></i>现代简约</button>
+        <button id="oak" aria-pressed="true" title="全屋方案 01 · 现代原木 (B)">
+          <i></i>现代原木
+        </button>
+        <button id="minimal" aria-pressed="false" title="全屋方案 02 · 现代简约 (B)">
+          <i></i>现代简约
+        </button>
       </div>
       <div id="balcony" role="group" aria-label="阳台方案 (G)" class="glass" hidden>
         <button data-mode="open" title="开放阳台 (G)">开放<span>阳台</span></button>
@@ -53,7 +58,9 @@
         <button data-mode="clear" title="封窗并隐藏护栏，仅供视觉对比 (G)">封窗无栏</button>
       </div>
       <nav>
-        <button class="glass" id="compare"><i data-lucide="columns-2"></i><span>实景对照</span></button>
+        <button class="glass" id="compare">
+          <i data-lucide="columns-2"></i><span>实景对照</span>
+        </button>
         <button class="glass circle" id="help" title="操作指南" aria-label="操作指南">
           <i data-lucide="circle-help"></i>
         </button>
@@ -62,7 +69,9 @@
         </button>
       </nav>
     </header>
-    <span id="guardNote" class="glass" role="status" hidden>无栏仅作预览，拆改前须确认防坠措施和物业要求</span>
+    <span id="guardNote" class="glass" role="status" hidden
+      >无栏仅作预览，拆改前须确认防坠措施和物业要求</span
+    >
     <span id="relocate" class="glass" role="status" hidden>已移至家具旁的空位</span>
     <section id="split" hidden>
       <span class="glass">现场实拍</span><span class="glass">三维模型</span>
@@ -79,7 +88,9 @@
     <div id="lower">
       <div id="hints">
         <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span><b></b
-        ><button id="startLook"><i data-lucide="mouse"></i><span>点击画面进入第一人称</span></button>
+        ><button id="startLook">
+          <i data-lucide="mouse"></i><span>点击画面进入第一人称</span>
+        </button>
       </div>
       <div id="touchHelp" class="glass">左手摇杆移动 · 右手滑动转头</div>
       <div id="notice" class="glass" role="status" hidden></div>
@@ -91,7 +102,9 @@
         <button id="nextRoom" aria-label="下一个房间"><i data-lucide="chevron-right"></i></button>
       </div>
       <div id="toolbar" class="glass">
-        <button id="switch" title="切换房间"><i data-lucide="layout-grid"></i>切换房间</button>
+        <button id="live" title="房间互动 (F)"><i data-lucide="hand"></i>互动</button>
+        <button id="tour" title="高清全景 (P)"><i data-lucide="aperture"></i>全景</button>
+        <button id="switch" title="切换房间"><i data-lucide="layout-grid"></i>房间</button>
         <button id="plan" title="户型图 (M)"><i data-lucide="map"></i>户型图</button>
         <button id="measure" title="点选两点测量"><i data-lucide="ruler"></i>测距</button>
         <button id="settings" title="漫游设置"><i data-lucide="sliders-horizontal"></i>设置</button>
@@ -118,6 +131,21 @@
       </svg>
       跳跃
     </button>
+    <aside id="actions" class="glass" aria-label="房间互动" hidden></aside>
+    <button id="use" class="glass" hidden></button>
+    <span id="feedback" class="glass" role="status" hidden></span>
+    <section id="panels" hidden>
+      <button id="tourBack" class="glass"><i data-lucide="chevron-left"></i>返回漫游</button>
+      <span id="edition" class="glass"></span>
+      <button id="otherBalcony" class="glass"></button>
+      <span id="tourLoad" class="glass" role="status"></span>
+      <div id="tourBar" class="glass">
+        <button id="panPrev" aria-label="上一机位"><i data-lucide="chevron-left"></i></button>
+        <button id="station" title="选择机位">选择机位</button>
+        <button id="panNext" aria-label="下一机位"><i data-lucide="chevron-right"></i></button>
+        <button id="tourZoom">放大</button><button id="detail" hidden>查看 8K</button>
+      </div>
+    </section>
     <dialog id="modal">
       <div class="dialogTitle">
         <h2></h2>

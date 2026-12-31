@@ -1,3 +1,7 @@
+import { SunMedium, Aperture, Hand, Moon, Sunset, RotateCw } from 'lucide'
+import { home, periods } from './life/engine.js'
+import { stops, hasHD, hasBalcony } from './life/tour.js'
+import './life/life.css'
 import './style.css'
 import { Vector3, Raycaster } from 'three'
 import {
@@ -53,9 +57,16 @@ const icons = () =>
       ChevronsLeftRight,
       X,
       Box,
+      Aperture,
+      Hand,
+      SunMedium,
+      Moon,
+      Sunset,
+      RotateCw,
     },
   })
 const plates = import.meta.glob('./assets/*cutaway.webp', { eager: true, import: 'default' })
+const panoThumbs = import.meta.glob('./assets/stops/*.webp', { eager: true, import: 'default' })
 const thumbnails = import.meta.glob('./assets/rooms/*.webp', { eager: true, import: 'default' })
 const canvas = $('#scene'),
   modal = $('#modal'),
@@ -69,7 +80,9 @@ loader.classList.add('loading')
 loader.querySelector('p').textContent = '正在载入三维空间'
 let view
 try {
-  view = await createView(canvas)
+  view = await createView(canvas, () => {
+    dirty = true
+  })
 } catch (e) {
   loader.classList.remove('loading')
   loader.querySelector('p').textContent = '无法载入场景，请使用支持 WebGL 2 的浏览器并开启硬件加速'
@@ -85,15 +98,33 @@ let lastDesign =
   initialStyle === 'minimal' || (initialStyle !== 'oak' && location.protocol === 'file:')
     ? 'minimal'
     : 'oak'
-const pos = spawn(params.get('room') === '3' ? 3 : 2, initialStyle === 'bare' ? null : lastDesign)
+const requestedRoom = Number(params.get('room') ?? 2)
+const pos = spawn(
+  rooms[requestedRoom] ? requestedRoom : 2,
+  initialStyle === 'bare' ? null : lastDesign,
+)
 const balconyMode = () => selected ?? (pos.scheme === 'minimal' ? 'glazed' : 'open')
 // Shared comparison view from the aisle next to the sofa, facing the glazing.
 const atWindow = { x: 5.1, z: 5.78, heading: (176 * Math.PI) / 180, pitch: (-6 * Math.PI) / 180 }
 if (params.get('view') === 'window' && params.get('room') !== '3') Object.assign(pos, atWindow)
 let guardTimer
+let life,
+  toastTimer,
+  aim,
+  pan = null,
+  panoTicket = 0
+function feedback(msg) {
+  clearTimeout(toastTimer)
+  $('#feedback').textContent = msg
+  $('#feedback').hidden = false
+  toastTimer = setTimeout(() => ($('#feedback').hidden = true), 1900)
+}
 function showLayout() {
   const mode = balconyMode()
   view.furnish(pos.scheme, mode)
+  life?.setup(pos.scheme, mode)
+  $('#live').hidden = $('#tour').hidden = !pos.scheme || comparing
+  $('#actions').hidden = true
   $('#balcony').hidden = !pos.scheme
   for (const button of balconyButtons)
     button.setAttribute('aria-pressed', String(button.dataset.mode === mode))
@@ -104,7 +135,6 @@ function showLayout() {
     tab.setAttribute('aria-pressed', String(tab.id === (pos.scheme || 'bare')))
   }
 }
-showLayout()
 const walker = createWalker()
 const defaults = {
   eye: 1.6,
@@ -154,8 +184,10 @@ function shareLayout() {
   const url = new URL(location.href)
   url.searchParams.set('style', pos.scheme || 'bare')
   if (selected) url.searchParams.set('balcony', selected)
+  else url.searchParams.delete('balcony')
   if (pos.x !== atWindow.x || pos.z !== atWindow.z) url.searchParams.delete('view')
-  if (roomAt(pos.x, pos.z)?.id === 3) url.searchParams.set('room', '3')
+  const here = roomAt(pos.x, pos.z)?.id
+  if (here !== undefined && here !== 2) url.searchParams.set('room', here)
   else url.searchParams.delete('room')
   history.replaceState(null, '', url)
 }
@@ -172,7 +204,8 @@ for (const button of balconyButtons) button.onclick = () => selectBalcony(button
 
 let relocateTimer
 function applyLayout(scheme) {
-  if (comparing || scheme === pos.scheme) return
+  if (pan || comparing || scheme === pos.scheme) return
+  life.stand()
   if (scheme) lastDesign = scheme
   points.length = 0
   const moved = setLayout(pos, scheme)
@@ -193,7 +226,7 @@ function updateMap() {
   const scheme = comparing ? null : pos.scheme
   const mode = scheme ? balconyMode() : 'open'
   if (id !== current || mapScheme !== scheme || mapBalcony !== mode) {
-    if (!comparing && current !== -1 && (id === 3) !== (current === 3)) shareLayout()
+    if (!comparing && current !== -1) shareLayout()
     mapBalcony = mode
     mapScheme = scheme
     current = id
@@ -206,12 +239,19 @@ function updateMap() {
 }
 function goToRoom(id) {
   modal.close()
+  if (pan) {
+    loadPano(id)
+    return
+  }
+  life.stand()
   if (comparing) {
     openStation(id)
     return
   }
   controls.clearInput()
   Object.assign(pos, spawn(id, pos.scheme))
+  setLayout(pos, pos.scheme)
+  $('#actions').hidden = true
   if (params.get('view') === 'window') shareLayout()
   points.length = 0
   banner()
@@ -228,6 +268,8 @@ function banner() {
       ]
 }
 function setMeasure(on) {
+  if (on) life.stand()
+  $('#actions').hidden = true
   if (on) controls.release()
   measuring = on
   points.length = 0
@@ -387,6 +429,7 @@ async function openStation(id) {
   }
 }
 function toggleCompare(on) {
+  life.stand()
   if (!hasTour) {
     openDialog('overview')
     return
@@ -395,6 +438,8 @@ function toggleCompare(on) {
   comparing = on
   if (on) {
     view.furnish(null)
+    life.setup(null, 'open')
+    $('#live').hidden = $('#tour').hidden = true
     $('#balcony').hidden = $('#guardNote').hidden = true
   } else showLayout()
   $('#themes').hidden = on
@@ -430,11 +475,14 @@ divider.onpointermove = (e) => {
   if (divider.hasPointerCapture(e.pointerId)) slide(e)
 }
 function reset() {
+  life.stand()
+  life.reset()
   if (comparing) toggleCompare(false)
   setMeasure(false)
   goToRoom(2)
 }
 function openDialog(kind) {
+  $('#actions').hidden = true
   controls.release()
   modal.className = kind
   const styled = comparing ? null : pos.scheme
@@ -447,7 +495,33 @@ function openDialog(kind) {
     settings: '漫游设置',
     overview: (schemeNames[styled] || '毛坯') + ' · 三维俯瞰',
   }[kind]
-  if (kind === 'switch') {
+  if (pan) {
+    $('h2').textContent = '全景机位'
+    panel.innerHTML =
+      '<div id="gallery">' +
+      stops
+        .map(
+          ({ name }, i) =>
+            '<button data-id="' +
+            i +
+            '" class="' +
+            (pan.id === i ? 'active' : '') +
+            '"><img alt="" src="' +
+            panoThumbs[
+              './assets/stops/' +
+                pos.scheme +
+                '-' +
+                i +
+                (pan.alternate && hasBalcony(i) ? '-alt' : '') +
+                '.webp'
+            ] +
+            '"><span>' +
+            name +
+            '</span></button>',
+        )
+        .join('') +
+      '</div>'
+  } else if (kind === 'switch') {
     const thumbnail = (id) =>
       thumbnails[
         './assets/rooms/' +
@@ -488,10 +562,19 @@ function openDialog(kind) {
             `<div><label for="${k}">${label}<output>${options[k].toFixed(2)}${unit}</output></label><input type="range" id="${k}" min="${min}" max="${max}" step="${step}" data-unit="${unit}" value="${options[k]}" ${comparing && (k === 'eye' || k === 'speed') ? 'disabled' : ''}></div>`,
         )
         .join('') +
-      `<label>显示房间跳转标记<input type="checkbox" id="pins" ${options.pins ? 'checked' : ''}></label>
+      `<div id="quality" class="choices"><button data-q="auto">自适应</button><button data-q="lite">流畅</button><button data-q="fine">精细</button></div>
+      <small>精细模式提高分辨率上限。流畅模式降低像素量与反光计算量。</small>
+      <label>显示房间跳转标记<input type="checkbox" id="pins" ${options.pins ? 'checked' : ''}></label>
       <label>柔和鼠标转向<input type="checkbox" id="softMouse" ${options.softMouse ? 'checked' : ''}></label>
       <label>步伐起伏与快跑视野<input type="checkbox" id="effects" ${options.effects ? 'checked' : ''}></label>
       <p><small>${comparing ? '对照中固定实拍机位，退出后可调整视点。' : '视点高度从所在房间地面起算。'}</small></p><button id="restore">恢复默认设置</button>`
+    for (const el of panel.querySelectorAll('[data-q]')) {
+      el.setAttribute('aria-pressed', el.dataset.q === quality)
+      el.onclick = () => {
+        setQuality(el.dataset.q)
+        openDialog(kind)
+      }
+    }
     for (const el of panel.querySelectorAll('input'))
       el.oninput = () => {
         options[el.id] = el.type === 'checkbox' ? el.checked : Number(el.value)
@@ -502,6 +585,7 @@ function openDialog(kind) {
         dirty = true
       }
     $('#restore').onclick = () => {
+      setQuality('auto')
       Object.assign(options, defaults)
       rememberControls()
       dirty = true
@@ -510,6 +594,9 @@ function openDialog(kind) {
   } else {
     panel.innerHTML = `
       <p>宜昌银河中南里 · 135-1 户型<br>约 135.29 m² 建筑面积 · 四室两厅两卫</p>
+      <h3>体验家居</h3>
+      <p>电脑进入第一人称后瞄准物品按 E，手机直接点物品。点「互动」或按 F 查看本房间所有操作，L 控制主灯，T 切换六种光照情景，P 打开全景。移动或按空格起身。复位会还原所有物品。</p>
+      <p>全景展示方案的预渲染日景，不随漫游操作变化，客餐厅和阳台可原位对比开放、封窗留栏。拖动环视，使用箭头或点机位名切换。离开全景后回到进入时的漫游状态。</p>
       <h3>全屋方案对比</h3>
       <p>北次卧为双人客房，北次卧 2 为单人房，南次卧为带沙发床的书房。主卧经衣帽区进入主卫。点顶部方案切换。电脑按 B 对比两套装修，按 V 在毛坯与刚看的装修之间切换。遇到家具时站位会自动调整。</p>
       <p>现代原木以橡木和暖色织物为主。现代简约采用浅灰石材、暖白柜门和深色细框，客房改用 1.20 米床，阳台改为双人长椅。分享当前网址可以直接打开所选方案。</p>
@@ -584,15 +671,30 @@ const controls = bindControls({
   refresh: () => {
     dirty = true
   },
-  isWalking: () => !measuring && !comparing && !modal.open,
+  isWalking: () => !measuring && !comparing && !modal.open && !pan,
   look(dx, dy, mouse) {
+    if (pan) {
+      pan.heading += dx / pan.zoom
+      pan.pitch = clamp(pan.pitch - dy / pan.zoom, -1.49, 1.49)
+      dirty = true
+      return
+    }
     const scale = options.sensitivity / Math.max(1, walker.zoom)
     if (mouse && options.softMouse && !comparing && !measuring)
       mouseTurn.add(dx * scale * 0.8, dy * scale * 0.8)
     else turn(dx * scale, dy * scale)
   },
   tap(x, y) {
-    if (!measuring) return
+    if (pan || comparing) return
+    if (!measuring) {
+      if (!$('#actions').hidden) {
+        $('#actions').hidden = true
+        return
+      }
+      const target = life.pick(x, y)
+      if (target) doAction(target)
+      return
+    }
     const hit = view.pick(x, y)
     if (!hit) {
       $('#notice').textContent = '未选中实体，请点选墙面、地面或家具'
@@ -606,6 +708,30 @@ const controls = bindControls({
 })
 window.addEventListener('keydown', (e) => {
   if (modal.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+  if (pan) {
+    if (e.code === 'Escape') closeTour()
+    if (e.code === 'ArrowRight') stepTour(1)
+    if (e.code === 'ArrowLeft') stepTour(-1)
+    return
+  }
+  if (!measuring && !comparing && pos.scheme) {
+    if (e.code === 'KeyE') {
+      const a = aim || life.seat
+      if (a) doAction(a)
+      else feedback('对准附近的物品，或按 F 查看互动')
+    }
+    if (e.code === 'KeyF') showActions()
+    if (e.code === 'KeyL') {
+      life.lamp()
+      if (!$('#actions').hidden) renderActions()
+    }
+    if (e.code === 'KeyT') {
+      life.choose((life.period + 1) % periods.length)
+      if (!$('#actions').hidden) renderActions()
+    }
+    if (e.code === 'KeyP') startTour()
+    if (e.code === 'Escape') $('#actions').hidden = true
+  }
   if (e.code === 'KeyV') applyLayout(pos.scheme ? null : lastDesign)
   if (e.code === 'KeyB') applyLayout(lastDesign === 'minimal' ? 'oak' : 'minimal')
   if (e.code === 'KeyG') selectBalcony(modes[(modes.indexOf(balconyMode()) + 1) % modes.length])
@@ -620,21 +746,272 @@ window.onresize = () => {
   view.resize()
   dirty = true
 }
+let quality = 'auto'
+function setQuality(key) {
+  quality = key
+  try {
+    localStorage.setItem('homeviz.quality', key)
+  } catch {}
+  view.qualityMode(key)
+  dirty = true
+}
+try {
+  setQuality(localStorage.getItem('homeviz.quality') || 'auto')
+} catch {}
+life = home(view, pos, feedback, (layout = false) => {
+  dirty = true
+  if (layout) {
+    mapScheme = ''
+    occluded.clear()
+  }
+})
+showLayout()
+
+function interactionHint() {
+  const allowed = pos.scheme && !measuring && !comparing && !modal.open && !pan
+  aim = allowed ? life.pick(innerWidth / 2, innerHeight / 2) : null
+  const locked = document.pointerLockElement === canvas
+  const hint = $('#use')
+  hint.hidden = !allowed || (!life.seat && (!aim || !locked))
+  if (!hint.hidden)
+    hint.textContent = locked
+      ? 'E  ' + (aim ? life.label(aim) : '起身') + (life.seat ? '  ·  空格起身' : '')
+      : '起身'
+  document.body.classList.toggle('seated', !!life.seat)
+  $('#reticle').classList.toggle('ready', !!aim)
+  if (!$('#actions').hidden && $('#actions').dataset.room !== String(current))
+    $('#actions').hidden = true
+}
+function doAction(a) {
+  if (a.seat) controls.clearInput()
+  life.run(a)
+  if (!$('#actions').hidden) renderActions()
+}
+$('#use').onclick = () => life.stand()
+function renderActions() {
+  const el = $('#actions')
+  const oldY = el.scrollTop
+  el.dataset.room = current
+  const actions = life.local()
+  const buttons = actions
+    .map(
+      (a) =>
+        '<button data-action="' +
+        a.id +
+        '" aria-pressed="' +
+        life.isOn(a) +
+        '">' +
+        life.label(a) +
+        '</button>',
+    )
+    .join('')
+  el.innerHTML =
+    '<div class="actionHeading"><strong>' +
+    rooms[current].name +
+    '</strong><span>空间互动</span><button aria-label="收起互动" id="fold"><i data-lucide="x"></i></button></div>' +
+    '<div class="choices times">' +
+    periods
+      .map(
+        (label, i) =>
+          '<button data-sun="' +
+          i +
+          '" aria-pressed="' +
+          (i === life.period) +
+          '"><i data-lucide="' +
+          ['sun-medium', 'sunset', 'moon', 'sun-medium', 'sun-medium', 'moon'][i] +
+          '"></i>' +
+          label +
+          '</button>',
+      )
+      .join('') +
+    '</div>' +
+    '<div class="dimmer"><label>主灯亮度<input id="dimmer" type="range" min="0" max="1.35" step="0.05" value="' +
+    life.lights +
+    '"></label><label>色温<input id="warmth" type="range" min="0" max="1" step="0.05" value="' +
+    life.warmth +
+    '"></label></div>' +
+    '<div class="devices"><button id="lamp" aria-pressed="' +
+    !!life.lights +
+    '">' +
+    (life.lights ? '关掉' : '打开') +
+    '主灯</button>' +
+    buttons +
+    '</div>' +
+    '<button id="restoreHome"><i data-lucide="rotate-cw"></i>还原全屋物品和光照</button>'
+  icons()
+  el.scrollTop = oldY
+  $('#fold').onclick = () => (el.hidden = true)
+  $('#restoreHome').onclick = () => {
+    life.reset()
+    renderActions()
+  }
+  $('#dimmer').oninput = (e) => {
+    life.dim(+e.target.value)
+    $('#lamp').textContent = life.lights ? '关掉主灯' : '打开主灯'
+    $('#lamp').setAttribute('aria-pressed', !!life.lights)
+  }
+  $('#warmth').oninput = (e) => life.tint(+e.target.value)
+  $('#lamp').onclick = () => {
+    life.lamp()
+    renderActions()
+  }
+  for (const b of el.querySelectorAll('[data-sun]'))
+    b.onclick = () => {
+      life.choose(Number(b.dataset.sun))
+      renderActions()
+    }
+  for (const b of el.querySelectorAll('[data-action]'))
+    b.onclick = () => {
+      const chosen = actions.find((a) => a.id === b.dataset.action)
+      const wasSeated = life.seat === chosen
+      doAction(chosen)
+      if (chosen.seat && (!chosen.requires || life.seat === chosen || wasSeated)) el.hidden = true
+    }
+}
+function showActions() {
+  if (!pos.scheme || comparing || pan) return
+  if (measuring) setMeasure(false)
+  controls.release()
+  $('#actions').hidden = !$('#actions').hidden
+  if (!$('#actions').hidden) {
+    renderActions()
+    $('#actions').scrollTop = 0
+  }
+}
+$('#live').onclick = showActions
+
+async function loadPano(id, hd = false, alternate = pan?.alternate) {
+  if (!pan || !stops[id]) return
+  const key = ++panoTicket
+  const alt = hasBalcony(id) && alternate
+  const glazed = (pos.scheme === 'minimal') !== !!alternate
+  const large = hasHD(pos.scheme, id) && view.photos.large && !alt
+  $('#tourLoad').hidden = false
+  $('#tourLoad').textContent = '载入 ' + (hd ? '8K' : '4K') + ' 全景…'
+  try {
+    if (!(await view.photos.load(pos.scheme, id, hd, alt)) || key !== panoTicket) return
+    if (pan.id !== id) {
+      pan.heading = stops[id].yaw * deg
+      pan.pitch = stops[id].pitch * deg
+      pan.zoom = 1
+    }
+    pan.id = id
+    if (location.protocol.startsWith('http')) {
+      const url = new URL(location.href)
+      url.searchParams.set('tour', id)
+      url.searchParams.set('style', pos.scheme)
+      url.searchParams.set('balcony', glazed ? 'glazed' : 'open')
+      history.replaceState(null, '', url)
+    }
+    pan.hd = hd
+    pan.alternate = alternate
+    $('#otherBalcony').hidden = !hasBalcony(id)
+    $('#otherBalcony').textContent = glazed ? '对比开放阳台' : '对比封窗留栏'
+    $('#edition').textContent =
+      schemeNames[pos.scheme] +
+      (hasBalcony(id) ? (glazed ? ' · 封窗留栏' : ' · 开放阳台') : '') +
+      ' · 日景全景'
+    $('#station').textContent = stops[id].name + '  ·  ' + (id + 1) + ' / ' + stops.length
+    $('#detail').hidden = !large
+    $('#detail').textContent = hd ? '切回 4K' : '查看 8K'
+    $('#tourZoom').textContent = pan.zoom === 1 ? '放大' : '还原'
+    $('#tourLoad').hidden = true
+    dirty = true
+  } catch (err) {
+    if (key !== panoTicket) return
+    $('#tourLoad').hidden = true
+    if (!view.photos.ready) closeTour()
+    feedback('没有载入全景，请检查网络或离线包后重试')
+  }
+}
+function startTour(start) {
+  if (pan || !pos.scheme || comparing) return
+  controls.release()
+  if (measuring) setMeasure(false)
+  $('#actions').hidden = true
+  document.body.classList.add('viewing')
+  pan = { ...pos, id: -1, zoom: 1, level: view.camera.position.y }
+  pan.alternate = (pos.scheme === 'minimal') === (balconyMode() === 'open')
+  $('#edition').textContent = schemeNames[pos.scheme] + ' · 日景全景'
+  $('#otherBalcony').hidden = true
+  $('#panels').hidden = false
+  $('#detail').hidden = true
+  const id = Number.isInteger(start) ? start : life.seat?.id === 'sofa' ? 13 : current
+  loadPano(id)
+}
+function closeTour() {
+  controls.clearInput()
+  panoTicket++
+  pan = null
+  if (location.protocol.startsWith('http')) {
+    const url = new URL(location.href)
+    url.searchParams.delete('tour')
+    history.replaceState(null, '', url)
+  }
+  view.photos.close()
+  shareLayout()
+  document.body.classList.remove('viewing')
+  $('#panels').hidden = true
+  dirty = true
+}
+function stepTour(delta) {
+  loadPano((Math.max(pan.id, 0) + delta + stops.length) % stops.length)
+}
+$('#tour').onclick = startTour
+$('#tourBack').onclick = closeTour
+$('#otherBalcony').onclick = () => loadPano(pan.id, false, !pan.alternate)
+$('#station').onclick = () => openDialog('switch')
+$('#panNext').onclick = () => stepTour(1)
+$('#panPrev').onclick = () => stepTour(-1)
+$('#detail').onclick = () => loadPano(pan.id, !pan.hd)
+$('#tourZoom').onclick = () => {
+  pan.zoom = pan.zoom === 1 ? 1.88 : 1
+  $('#tourZoom').textContent = pan.zoom === 1 ? '放大' : '还原'
+  dirty = true
+}
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    if (!pan) return
+    pan.zoom = clamp(pan.zoom * Math.exp(-e.deltaY * 0.001), 1, 3.5)
+    $('#tourZoom').textContent = pan.zoom === 1 ? '放大' : '还原'
+    dirty = true
+  },
+  { passive: true },
+)
+
 let last = performance.now()
 function frame(t) {
   const dt = clamp((t - last) / 1000, 0, 0.1)
   last = t
+  if (pan) {
+    if (view.adapt(t, false) || dirty) {
+      view.draw(pan, 0, 1, 0, pan.zoom)
+      dirty = false
+    }
+    requestAnimationFrame(frame)
+    return
+  }
+  if (!comparing && life.update(dt)) dirty = true
   if (!comparing && !modal.open && dt > 0) {
     mouseTurn.advance(dt, turn)
     const input = controls.motion()
     const wasAirborne = walker.airborne
-    if (walker.advance(pos, input, options, dt)) dirty = true
+    if (life.seat && (input.jump || input.forward || input.right)) {
+      life.stand()
+      input.jump = false
+    }
+    if (!life.seat && walker.advance(pos, input, options, dt)) dirty = true
     if (wasAirborne !== walker.airborne) document.body.classList.toggle('airborne', walker.airborne)
   }
   if (view.adapt(t, dirty) || dirty) {
     view.draw(
       pos,
-      comparing ? surveys[station][2] : options.eye + (measuring ? 0 : walker.eyeOffset),
+      comparing
+        ? surveys[station][2]
+        : life.seat
+          ? life.seat.seat[3]
+          : options.eye + (measuring ? 0 : walker.eyeOffset),
       options.brightness,
       photoReady ? split : 0,
       comparing || measuring ? 1 : walker.zoom,
@@ -642,9 +1019,13 @@ function frame(t) {
     updateMap()
     drawMeasure()
     showHotspots()
+    interactionHint()
     dirty = false
   }
   requestAnimationFrame(frame)
 }
 frame(last)
 loader.hidden = true
+if (params.get('tour') && pos.scheme && stops[Number(params.get('tour'))]) {
+  startTour(Number(params.get('tour')))
+}

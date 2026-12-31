@@ -9,7 +9,7 @@ const notices = ['three', 'lucide']
 export default defineConfig({
   base: './',
   plugins: [
-    viteSingleFile(),
+    process.env.HOMEVIZ_ONLINE ? null : viteSingleFile(),
     {
       name: 'offline-licenses',
       transformIndexHtml(html) {
@@ -17,5 +17,5 @@ export default defineConfig({
       },
     },
   ],
-  build: { target: 'es2022' },
+  build: { target: 'es2022', copyPublicDir: !!process.env.HOMEVIZ_ONLINE },
 })

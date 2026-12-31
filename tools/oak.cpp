@@ -36,7 +36,7 @@ bool visible(V p,V d,float far){
   return r.tfar>0;
 }
 struct Lamp {V p;float power;};
-bool minimal=false;
+bool minimal=false, night=false;
 Lamp lamps[]={
   {{3.426,1.562,5.334},.235f},{{3.426,2.01,5.334},.085f},
   {{6.62,1.24,6.887},.063f},{{6.62,1.58,6.887},.061f},
@@ -75,6 +75,7 @@ V sample(unsigned id,int steps,unsigned pass){
     hit.ray=ray(p,d);hit.hit.geomID=RTC_INVALID_GEOMETRY_ID;
     rtcIntersect1(scene,&hit);
     if(hit.hit.geomID==RTC_INVALID_GEOMETRY_ID){
+      if(night) continue;
       sum=sum+V{1.04f,1.12f,1.22f}*(.87f+max(-.54f,d.y)*1.27f);
     }else{
       auto *f=tri.data()+hit.hit.primID*3;
@@ -88,7 +89,7 @@ V sample(unsigned id,int steps,unsigned pass){
   sum=sum+V{.056f,.051f,.044f}*((.24f+.76f*open)*(.84f+.16f*n.y));
   // Soft late-afternoon sunlight through the open south elevation.
   V sun={-.29f,.465f,.837f};
-  if(n.dot(sun)>0){
+  if(!night && n.dot(sun)>0){
     int rays=pass==2?24:6;
     int direct=0;
     for(int i=0;i<rays;i++){
@@ -97,6 +98,8 @@ V sample(unsigned id,int steps,unsigned pass){
     }
     sum=sum+V{1.15f,1.0f,.77f}*(direct*n.dot(sun)/rays);
   }
+  // A second transport solve for warm luminaires, independent of daylight.
+  if(night)sum=sum*.83f+V{.012f,.015f,.024f}*(open*open);
   float fill=0;
   for(auto &lamp:lamps){
     V d=lamp.p-p;
@@ -121,7 +124,9 @@ V sample(unsigned id,int steps,unsigned pass){
   sum=sum+(minimal?V{1,.889f,.763f}:V{1,.811f,.594f})*fill;
   return sum*(.28f+.72f*open);
 }
+#ifndef HOMEVIZ_TOUR
 int main(int argc,char**argv){
+  night=argc>3;
   minimal=argc>2 && std::string(argv[2])=="minimal";
   if(minimal){
     lamps[0]={{3.426,1.64,5.054},.149f};
@@ -147,11 +152,11 @@ int main(int argc,char**argv){
   int spp=argc>1?max(4,atoi(argv[1])):192;
   cache.resize(total);
   vector<V> lighting(count);
-  for(unsigned i=0;i<total;i++)cache[i]=verts[i].color*.15f;
+  for(unsigned i=0;i<total;i++)cache[i]=verts[i].color*(night?.035f:.15f);
   for(unsigned pass=0;pass<3;pass++){
     #pragma omp parallel for schedule(dynamic,128)
     for(unsigned i=0;i<count;i++)lighting[i]=sample(i,pass==2?spp:max(8,spp/5),pass);
-    for(unsigned i=0;i<count;i++)cache[i]=(lighting[i]*.84f+V{1,1,1}*verts[i].emission)*verts[i].color;
+    for(unsigned i=0;i<count;i++)cache[i]=(lighting[i]*.84f+V{1,1,1}*max(0.f,verts[i].emission))*verts[i].color;
     fprintf(stderr,"Lighting pass %d / 3\n",pass+1);
   }
   // Filter neighbours on the same smooth surface only. Do not smear
@@ -176,4 +181,6 @@ int main(int argc,char**argv){
   lighting.resize(1024*height);
   for(auto q:lighting)for(float a:{q.x,q.y,q.z})putchar(clamp(int(145*sqrtf(max(0.f,a))+.5f),0,255));
   rtcReleaseGeometry(geo);rtcReleaseScene(scene);rtcReleaseDevice(device);
+  return 0;
 }
+#endif

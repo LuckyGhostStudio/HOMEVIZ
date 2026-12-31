@@ -1,3 +1,5 @@
+uniform bool finished;
+uniform float daylight;
 uniform sampler2D atlas,grit,formwork,dust,skim;
 uniform float brightness;
 varying vec3 coord,N;
@@ -137,5 +139,6 @@ void main(){
     alpha=.046+.33*pow(1.-facing,3.);
     colour=vec3(.69,.84,.93);
   }
+  if(finished)colour*=.46+.54*daylight;
   gl_FragColor=vec4(colour,alpha);
 }

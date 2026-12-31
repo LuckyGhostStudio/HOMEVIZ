@@ -5,14 +5,24 @@ import { enclosure } from './balcony.js'
 const vertexShader = `
   varying vec3 p, n;
   void main() {
-    p = position;
-    n = normal;
+    p = (modelMatrix*vec4(position,1.)).xyz;
+    n = mat3(modelMatrix)*normal;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
   }`
 
 export function balconyWindows(brightness) {
   const parts = enclosure()
   const meshes = []
+  function batch(parts, geometry, material) {
+    for (const action of new Set(parts.map((p) => p.action))) {
+      const mesh = new T.Mesh(
+        mergeGeometries(parts.filter((p) => p.action === action).map(geometry)),
+        material,
+      )
+      mesh.userData.action = action
+      meshes.push(mesh)
+    }
+  }
   const frame = { frame: 0.19, sash: 0.235, seal: 0.07 }
   for (const [name, intensity] of Object.entries(frame)) {
     const profile = new T.ShaderMaterial({
@@ -31,25 +41,22 @@ export function balconyWindows(brightness) {
           gl_FragColor = vec4(finish+rim*intensity*.83,1.);
         }`,
     })
-    const pieces = parts
-      .filter(({ mat }) => mat === name)
-      .map(({ bounds: [x, y, z, X, Y, Z] }) =>
+    batch(
+      parts.filter((p) => p.mat === name),
+      ({ bounds: [x, y, z, X, Y, Z] }) =>
         new T.BoxGeometry(X - x, Y - y, Z - z).translate((x + X) / 2, (y + Y) / 2, (z + Z) / 2),
-      )
-    meshes.push(new T.Mesh(mergeGeometries(pieces), profile))
+      profile,
+    )
   }
-  // Capture the room once per scheme, from just inside the guard. Reproject
+  // Capture after an action settles, from just inside the guard. Reproject
   // the reflected sight line onto the opposite wall instead of rendering
   // a second view of the flat on every frame while the camera is moving.
   const camera = new T.PerspectiveCamera(80, 2.8, 0.025, 100)
   camera.position.set(4.5, 1.38, 9.56)
   const halfHeight = (camera.position.z - 7.5) * Math.tan((camera.fov * Math.PI) / 360)
   const room = { value: null }
-  const panes = parts
-    .filter(({ mat }) => mat === 'glass')
-    .map(({ bounds: [x, y, z, X, Y] }) =>
-      new T.PlaneGeometry(X - x, Y - y).rotateY(Math.PI).translate((x + X) / 2, (y + Y) / 2, z),
-    )
+  const pane = ({ bounds: [x, y, z, X, Y] }) =>
+    new T.PlaneGeometry(X - x, Y - y).rotateY(Math.PI).translate((x + X) / 2, (y + Y) / 2, z)
   const glass = new T.ShaderMaterial({
     uniforms: {
       room,
@@ -80,7 +87,11 @@ export function balconyWindows(brightness) {
         gl_FragColor = vec4(tint, .155+.38*grazing);
       }`,
   })
-  meshes.push(new T.Mesh(mergeGeometries(panes), glass))
+  batch(
+    parts.filter((p) => p.mat === 'glass'),
+    pane,
+    glass,
+  )
   // Cap the exposed kerb and return the jambs over the old anchor pockets
   // only for the frameless-guard study. Keep the original concrete below.
   const trim = new T.Mesh(
@@ -104,9 +115,9 @@ export function balconyWindows(brightness) {
   return {
     meshes,
     trim,
-    prepare(renderer, scene, interior, skybox) {
-      if (!probes.has(interior)) {
-        const target = new T.WebGLRenderTarget(896, 320)
+    prepare(renderer, scene, interior, skybox, force = false) {
+      if (!probes.has(interior) || force) {
+        const target = probes.get(interior) ?? new T.WebGLRenderTarget(896, 320)
         const previous = renderer.getRenderTarget()
         const level = brightness.value
         brightness.value = 1

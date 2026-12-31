@@ -118,7 +118,7 @@ for ob in bpy.data.collections['03 Beams'].objects:
 
 for group in metadata['groups']:
     group_collection = collection(group['name'], design)
-    for name, start, size, index, length in group['items']:
+    for i, (name, start, size, index, length) in enumerate(group['items']):
         data = verts[start:start+size]
         xyz = data[:,[0,2,1]].copy()
         xyz[:,1] *= -1
@@ -131,6 +131,8 @@ for group in metadata['groups']:
         mesh.update()
         obj = bpy.data.objects.new(group['name'][:2]+' / '+name, mesh)
         obj.location = center
+        if group['actions'][i]:
+            obj['homeviz_action'] = group['actions'][i]
         parent.objects.link(obj)
         normals = data[:,[3,5,4]].copy()
         normals[:,1] *= -1
@@ -158,6 +160,8 @@ for part in metadata['enclosure']:
     obj = bpy.context.object
     obj.dimensions = (X-x, Z-z, Y-y)
     obj.name = 'Balcony / ' + part['mat']
+    if part.get('action'):
+        obj['homeviz_action'] = part['action']
     obj.data.materials.append(materials[finish[part['mat']]])
     for c in list(obj.users_collection):
         c.objects.unlink(obj)
@@ -190,6 +194,9 @@ for x,z,h,energy in [(3.43,5.33,1.55,36),(5.3,4,2.53,30),(7.56,5.41,2.57,55),
     lamp = bpy.data.objects.new(f'{title} fill',light)
     high.objects.link(lamp)
     lamp.location = (x,-z,h)
+for node in scene.world.node_tree.nodes:
+    if node.type == 'TEX_ENVIRONMENT':
+        node.image = bpy.data.images.load(str(root / 'src/assets/city.webp'), check_existing=True)
 scene.view_settings.exposure = .53
 scene.cycles.samples = 48
 bpy.ops.file.pack_all()

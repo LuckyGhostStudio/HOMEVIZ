@@ -1,3 +1,4 @@
+import { hidden } from '../life/occlusion.js'
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { roomAt } from '../places.js'
@@ -34,9 +35,10 @@ export function mirrorFor(panel) {
   return mirror
 }
 
-export function visibility(group, mirrors) {
+export function visibility(group, mirrors, detail) {
   const frustum = new T.Frustum(),
     matrix = new T.Matrix4()
+  const worldBounds = new T.Box3()
   const batches = group.children.filter((child) => !child.isReflector)
   for (const mesh of batches) mesh.geometry.computeBoundingBox()
   return (camera) => {
@@ -52,7 +54,20 @@ export function visibility(group, mirrors) {
       reflecting ||= mirror.visible
     }
     for (const mesh of batches) {
-      mesh.visible = reflecting || frustum.intersectsBox(mesh.geometry.boundingBox)
+      const box = mesh.userData.action
+        ? worldBounds.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrix)
+        : mesh.geometry.boundingBox
+      mesh.visible = reflecting || (frustum.intersectsBox(box) && !hidden(camera.position, box))
+      if (mesh.visible && mesh.userData.levels) {
+        const [near, far] = mesh.userData.levels
+        const threshold = detail.value > 0.5 ? 3.7 : 1.5
+        const hysteresis = mesh.geometry.index === far ? -0.28 : 0.28
+        mesh.geometry.setIndex(
+          box.distanceToPoint(camera.position) > (threshold + hysteresis) * camera.zoom
+            ? far
+            : near,
+        )
+      }
     }
   }
 }

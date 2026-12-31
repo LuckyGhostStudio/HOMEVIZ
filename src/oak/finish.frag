@@ -1,4 +1,4 @@
-varying vec3 p,n,lit;
+varying vec3 p,n,lit,nightLit;
 varying vec4 paint;
 uniform float brightness;
 uniform sampler2D baked,oakMap,woven,boards,grit,skim,dust;
@@ -17,6 +17,19 @@ vec3 landscape(vec2 q){
   return c;
 }
 void main(){
+  int room=zone(p);
+  vec2 power=circuits[room];
+  float sun=daylight*power.x;
+  float on=power.y;
+  float readLamp=0.,pendant=0.,edge=0.;
+  if(room==2){
+    readLamp=1.-smoothstep(.19,1.29,distance(p,minimal?vec3(6.13,1.3,6.656):vec3(6.62,1.4,6.89)));
+    pendant=1.-smoothstep(.65,1.93,distance(p,vec3(3.43,1.63,5.33)));
+    edge=max(step(8.38,p.x)*(1.-smoothstep(.35,.98,p.y)),smoothstep(2.49,2.68,p.y));
+    on=mix(on,accent.y,readLamp);
+    on=mix(on,accent.z,pendant);
+    on=mix(on,accent.w,edge*.83);
+  }
   vec3 N=normalize(n);
   vec3 eye=normalize(cameraPosition-p);
   float grazing=pow(1.-abs(dot(N,eye)),3.);
@@ -104,14 +117,54 @@ void main(){
     float window=(1.-smoothstep(.85,1.67,abs(q.x-5.46)))*(1.-smoothstep(1.9,2.55,q.y))*step(0.,R.z);
     shine+=vec3(.037+.068*grazing+.032*R.y)+vec3(.055,.07,.082)*window;
   }else if(m==12){
-    gl_FragColor=vec4(base*vec3(1.2,1.11,1.),1.);return;
+    if(room==2){
+     if(readLamp>.48)on=accent.y;
+     else if(pendant>.36&&p.y<2.46)on=accent.z;
+     else if(edge>.4&&p.x>8.33||edge>.4&&p.y>2.65)on=accent.w;
+    }
+    gl_FragColor=vec4(base*mix(vec3(.12+sun*.34),vec3(1.28,1.094,.91),on),1.);return;
   }else if(m==13){
     float pleat=line(p.y,.012,.0012);
-    gl_FragColor=vec4(base*(1.10-.226*abs(N.y)-.092*pleat),1.);return;
+    gl_FragColor=vec4(base*(.24+.76*on)*(1.10-.226*abs(N.y)-.092*pleat),1.);return;
   }
   vec3 irradiance=lit.z<0.?texture2D(baked,lit.xy).rgb*(255./145.):lit;
-  vec3 light=irradiance*brightness*vec3(.88,.91,.98);
-  vec3 c=base*(2.64*light/(1.+.71*light))+shine;
+  vec3 lamps=(lit.z<0.?texture2D(baked,lit.xy+vec2(0.,.5)).rgb*255.:nightLit)/145.;
+  vec3 diffuse=max(irradiance*irradiance-lamps*lamps*.88,irradiance*irradiance*.13);
+  vec3 amb=mix(vec3(.87,.925,1.),vec3(1.51,.75,.39),sunset);
+  vec3 tungsten=mix(vec3(1.,.933,.793),vec3(1.,.97,.928),sun);
+  tungsten*=mix(vec3(1.16,.8,.48),vec3(.81,1.,1.15),warmth);
+  vec3 light=sqrt(diffuse*amb*(sun+.022)+lamps*lamps*tungsten*(.044+.878*on))*brightness;
+  if(room==2) {
+    light+=accent.x*vec3(.019,.048,.079)*max(0.,1.-distance(p,vec3(8.65,1.38,5.74))*.54);
+    if(p.y<.025&&N.y>.95)base*=contacts(p.xz);
+  }
+  if(room==4&&hob>.01){
+    float dist=length(vec2(p.x-.43,abs(p.z-4.996)-.184));
+    light+=hob*vec3(.54,.083,.006)*exp(-7.*dist-9.*abs(p.y-.89));
+    if(p.y>.888&&p.y<.892&&m==11)shine+=vec3(.95,.17,.01)*hob*exp(-abs(dist-.156)*130.);
+  }
+  if((m==22||m==9)&&room==2&&accent.x>.001){
+   vec2 u=(p.zy-(minimal?vec2(5.737,1.38):vec2(5.753,1.238)))/(minimal?vec2(1.793,1.004):vec2(1.708,.95))+.5;
+   gl_FragColor=vec4(mix(base,program(u),accent.x),1.);return;
+  }
+  if(room==9&&m==9&&computer>.001){
+   vec2 u=(p.zy-vec2(5.722,1.139))/vec2(.666,.375)+.5;
+   gl_FragColor=vec4(mix(base,program(1.-u)*vec3(.68,1.,1.2),computer),1.);return;
+  }
+  shine*=.21+.49*sun+.3*on;
+  if(detail>.5&&(m==3||m==4||m==10||m==11||m==14||m>=17)){
+    float rough=m==10?.28:m==14?.34:m==3?.55:.44;
+    vec3 L=normalize(vec3(5.48,1.87,8.4)-p);
+    vec3 bulb=normalize(vec3(3.426,1.652,5.33)-p);
+    shine+=specular(N,eye,L,rough,m==10?.7:.055)*sun*vec3(.81,.9,1.);
+    shine+=specular(N,eye,bulb,rough,.041)*on*vec3(.87,.72,.51)*pendant;
+    if(room==2&&a.y>.72&&R.z>.04){
+      vec2 q=p.xy+R.xy*(7.3-p.z)/R.z;
+      float opening=shadow(q-vec2(5.46,1.21),vec2(1.15,.74),.63);
+      shine+=vec3(.126,.14,.156)*sun*opening;
+    }
+  }
+  vec3 c=base*(2.53*light/(1.+.735*light))+shine;
   // Roll highlights off gently, preserving the weave and sunlit floor grain.
   c=min(c,.81)+.19*(1.-exp(-max(c-.81,0.)*5.26));
   gl_FragColor=vec4(c,1.);

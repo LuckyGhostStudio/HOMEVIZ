@@ -2,7 +2,7 @@ import { tau, sin } from './model.js'
 
 // Thin interior faces sit inside the surveyed rooms. The original shell remains
 // intact behind them, including all beams, service pipes, windows and thresholds.
-export function architecture({ section, panel, box, rod, drape, minimal }) {
+export function architecture({ part, section, panel, box, rod, drape, minimal }) {
   section('01 • 客餐厅 / 墙顶地')
   panel(minimal ? 'tile' : 'plank', 5.4, 0.003, 5.2, 7.2, 4.4, 'y+', 38)
   panel('chalk', 5.4, 2.705, 5.2, 7, 4.2, 'y-', 20)
@@ -70,17 +70,19 @@ export function architecture({ section, panel, box, rod, drape, minimal }) {
     [6.74, 0.32, 4, 'curtain'],
     [7.07, 0.42, 4, 'flax'],
   ]) {
-    drape(m, 12 * f, 26, (u, v) => {
-      const a = tau * (f * u + 0.022 * sin(v * 8 + u * 9))
-      return [
-        center + (u - 0.5) * (w + 0.065 * v) + 0.012 * sin(a + 0.7),
-        2.508 - v * (2.477 - 0.009 * sin(a)),
-        7.1 +
-          0.052 * (1 + v * 0.4) * sin(a) +
-          0.015 * sin(u * 21 + v * 6) +
-          (m === 'flax' ? -0.041 : 0.071),
-      ]
-    })
+    part((m === 'flax' ? 'shade' : 'sheer') + (center < 5 ? 'L' : 'R'), () =>
+      drape(m, 12 * f, 26, (u, v) => {
+        const a = tau * (f * u + 0.022 * sin(v * 8 + u * 9))
+        return [
+          center + (u - 0.5) * (w + 0.065 * v) + 0.012 * sin(a + 0.7),
+          2.508 - v * (2.477 - 0.009 * sin(a)),
+          7.1 +
+            0.052 * (1 + v * 0.4) * sin(a) +
+            0.015 * sin(u * 21 + v * 6) +
+            (m === 'flax' ? -0.041 : 0.071),
+        ]
+      }),
+    )
   }
   section('04 • 厨房 / 瓷砖')
   panel('terrazzo', 0.95, 0.004, 5.555, 1.7, 3.51, 'y+', 28)

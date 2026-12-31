@@ -47,35 +47,56 @@ export function joinery(s) {
   }
   // Fully open leaves. Keep the handles on the free edge of each leaf.
   function door(x, z, length, direction, m = 'ash', height = 2.27) {
-    at(x, 0, z, direction, () => {
-      box(m, 0, height / 2 + 0.012, 0, 0.044, height, length, 0.006, 7)
-      for (const y of [0.243, 1.12, 2.047])
-        rod('brass', [0, y, -length * 0.5], [0, y + 0.121, -length * 0.5], 0.011)
-      for (const a of [-1, 1]) {
-        const h = length * 0.5 - 0.073
-        box('walnut', a * 0.023, height / 2 + 0.011, -length * 0.24, 0.004, height - 0.02, 0.006)
-        box('graphite', 0.027 * a, 1, h, 0.012, 0.143, 0.043, 0.005)
-        rod('brass', [0.031 * a, 1.037, h], [0.071 * a, 1.037, h], 0.012)
-        box('brass', a * 0.07, 1.037, h - 0.063, 0.023, 0.019, 0.146, 0.007)
-      }
+    s.part('door' + Math.floor(x * 10), () => {
+      at(x, 0, z, direction, () => {
+        box(m, 0, height / 2 + 0.012, 0, 0.044, height, length, 0.006, 7)
+        for (const y of [0.243, 1.12, 2.047])
+          rod('brass', [0, y, -length * 0.5], [0, y + 0.121, -length * 0.5], 0.011)
+        for (const a of [-1, 1]) {
+          const h = length * 0.5 - 0.073
+          box('walnut', a * 0.023, height / 2 + 0.011, -length * 0.24, 0.004, height - 0.02, 0.006)
+          box('graphite', 0.027 * a, 1, h, 0.012, 0.143, 0.043, 0.005)
+          rod('brass', [0.031 * a, 1.037, h], [0.071 * a, 1.037, h], 0.012)
+          box('brass', a * 0.07, 1.037, h - 0.063, 0.023, 0.019, 0.146, 0.007)
+        }
+      })
     })
   }
   function closet(x, z, yaw, w, d, n, finish = 'ivory', h = 2.59) {
     at(x, 0, z, yaw, () => {
-      box('walnut', d * 0.48, h * 0.5, 0, d * 0.94, h - 0.017, w, 0, 3)
+      box('walnut', 0.022, h * 0.5, 0, 0.021, h - 0.017, w, 0, 3)
+      for (let i = 0; i < 6; i++) {
+        const y = 0.067 + ((h - 0.094) * i) / 5
+        box('oak', d * 0.47, y, 0, d * 0.91, 0.023, w)
+        if (i < 5)
+          for (let k = 0; k < 2; k++)
+            box(
+              i % 2 ? 'linen' : 'flax',
+              d * 0.5,
+              y + 0.052 + k * 0.074,
+              w * 0.25,
+              d * 0.68,
+              0.078,
+              w * 0.35,
+              0.026,
+              3,
+            )
+      }
       for (let i = 0; i < n; i++) {
         const t = (w / n) * (i + 0.5) - w * 0.5
-        box(finish, d - 0.015, (h + 0.077) * 0.5, t, 0.03, h - 0.089, w / n - 0.006, 0.004, 6)
-        box(
-          'oak',
-          d + 0.006,
-          1.138,
-          t + (i % 2 ? 1 : -1) * ((w / n) * 0.5 - 0.054),
-          0.038,
-          0.844,
-          0.022,
-          0.006,
-        )
+        s.part('closet' + Math.floor(x) + '-' + i, () => {
+          box(finish, d - 0.015, (h + 0.077) * 0.5, t, 0.03, h - 0.089, w / n - 0.006, 0.004, 6)
+          box(
+            'oak',
+            d + 0.006,
+            1.138,
+            t + (i % 2 ? 1 : -1) * ((w / n) * 0.5 - 0.054),
+            0.038,
+            0.844,
+            0.022,
+            0.006,
+          )
+        })
       }
       for (const a of [-1, 1]) box('oak', d * 0.5, h * 0.5, a * w * 0.5, d, h, 0.017, 0, 4)
     })

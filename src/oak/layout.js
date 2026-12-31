@@ -2,8 +2,14 @@ import { coffee, sideTable } from '../minimal/tables.js'
 
 // [min x, min z, max x, max z] in surveyed metres. Physical envelopes
 // double as footprints on both maps; rugs and wall art are walkable.
+// The interactive scene supplies updated bounds for these components.
+const moving = new WeakSet()
+function movable(rect) {
+  moving.add(rect)
+  return rect
+}
 const shared = [
-  [4.046, -0.46, 4.11, 0.56], // front door and entry storage
+  movable([4.046, -0.46, 4.11, 0.56]), // front door and entry storage
   [5.07, 0.62, 5.26, 0.74],
   [4, 0.84, 4.406, 1.657],
   [4, 1.68, 4.349, 2.804],
@@ -17,32 +23,32 @@ const shared = [
   [2.59, 7.66, 2.863, 7.956],
   [12.955, 1.932, 13.422, 2.314],
   [11.81, 2.423, 13.51, 2.917],
-  [10.63, 2.04, 10.72, 2.86],
+  movable([10.63, 2.04, 10.72, 2.86]),
   [7.7, 0.798, 8.846, 2.912], // single room
   [8.735, 2.506, 9.115, 2.903],
   [9.91, 0.7, 10.392, 2.055],
   [9.434, 1.266, 9.864, 1.677],
-  [10.3, 2.05, 10.37, 2.88],
+  movable([10.3, 2.05, 10.37, 2.88]),
   [9.911, -0.64, 10.397, 0.27], // equipment platform
   [9.121, 4.947, 10.006, 6.96], // study
   [11.719, 4.356, 12.22, 4.912],
   [11.719, 6.44, 12.22, 6.99],
   [11.519, 4.875, 12.22, 6.462],
   [10.736, 5.433, 11.382, 6.023],
-  [10.219, 4.315, 11.182, 4.376],
+  movable([10.219, 4.315, 11.182, 4.376]),
   [5.49, 1.95, 5.957, 2.787], // shared bath
   [6.71, 1.87, 7.4, 2.3],
   [5.48, 1.59, 6.193, 1.639],
   [5.48, 0.8, 5.71, 1.081],
-  [5.553, 2.859, 6.369, 2.899],
+  movable([5.553, 2.859, 6.369, 2.899]),
   [13.59, 4.565, 15.8, 6.47], // main suite
   [15.246, 4.04, 15.7, 4.44],
   [15.246, 6.575, 15.7, 6.975],
   [12.38, 4.876, 12.724, 6.27],
   [13.68, 1.7, 14.15, 2.925],
   [15.2, 1.76, 15.8, 3.49],
-  [12.44, 3.12, 13.284, 3.2],
-  [14.965, 1.702, 15.789, 1.746],
+  movable([12.44, 3.12, 13.284, 3.2]),
+  movable([14.965, 1.702, 15.789, 1.746]),
   [15.325, 0.63, 15.786, 1.49], // ensuite
   [14.691, 0.12, 15.107, 0.807],
   [14.469, 0.114, 14.515, 0.764],
@@ -50,14 +56,14 @@ const shared = [
 const oak = [
   ...shared,
   [5.406, 4.39, 6.413, 6.918], // sofa
-  [6.848, 5.112, 7.586, 5.848],
-  [7.135, 5.883, 7.567, 6.323],
+  movable([6.848, 5.112, 7.586, 5.848]),
+  movable([7.135, 5.883, 7.567, 6.323]),
   [8.392, 4.15, 8.9, 7.25],
   [7.732, 6.766, 8.098, 7.126],
   [6.475, 6.74, 6.765, 7.034],
   [3.003, 4.53, 3.849, 6.138],
   ...[2.77, 4.084].flatMap((x) =>
-    [4.953, 5.715].map((z) => [x - 0.246, z - 0.226, x + 0.246, z + 0.226]),
+    [4.953, 5.715].map((z) => movable([x - 0.246, z - 0.226, x + 0.246, z + 0.226])),
   ),
   [6.71, 7.762, 7.443, 8.477],
   [7.855, 8.204, 8.62, 8.917],
@@ -69,12 +75,12 @@ const oak = [
 const minimal = [
   ...shared,
   [5.37, 4.265, 6.4, 6.935], // modules and two arms
-  [
+  movable([
     coffee.x - coffee.width / 2,
     coffee.z - coffee.length / 2,
     coffee.x + coffee.width / 2,
     coffee.z + coffee.length / 2,
-  ],
+  ]),
   [
     sideTable.x - sideTable.radius,
     sideTable.z - sideTable.radius,
@@ -86,7 +92,7 @@ const minimal = [
   [6.452, 6.766, 6.74, 7.054],
   [2.99, 4.525, 3.862, 6.143],
   ...[2.811, 4.041].flatMap((x) =>
-    [4.972, 5.696].map((z) => [x - 0.277, z - 0.246, x + 0.277, z + 0.246]),
+    [4.972, 5.696].map((z) => movable([x - 0.277, z - 0.246, x + 0.277, z + 0.246])),
   ),
   [8.055, 7.797, 8.812, 9.41], // outdoor bench
   [7.156, 8.291, 7.77, 8.905],
@@ -94,6 +100,12 @@ const minimal = [
   [11.34, 0.466, 13.51, 1.759], // smaller guest mattress
 ]
 export const footprints = { oak, minimal }
+export const fixedFootprints = Object.fromEntries(
+  Object.entries(footprints).map(([key, rects]) => [
+    key,
+    rects.filter((rect) => !moving.has(rect)),
+  ]),
+)
 export const viewpoints = {
   0: { x: 2.264, z: -1.176, yaw: 115, pitch: -7 },
   1: { x: 4.84, z: 0.972, yaw: 190, pitch: -9 },

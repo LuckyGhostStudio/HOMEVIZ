@@ -1,5 +1,7 @@
 varying vec3 ray;
-uniform sampler2D sky;
+uniform sampler2D sky,city;
+uniform float daylight,sunset;
+uniform bool finished;
 float randomCell(vec2 p){
   vec3 p3=fract(p.xyx*vec3(.1031,.1030,.0973));
   p3+=dot(p3,p3.yzx+33.33);
@@ -44,6 +46,17 @@ vec3 street(vec2 q, vec3 earth){
 }
 void main(){
   vec3 d=normalize(ray);
+  if(finished){
+    vec2 e=vec2(.5+atan(d.x,-d.z)*.15915494,.5+asin(d.y)*.31830989);
+    vec3 blocks=texture2D(city,e).rgb;
+    float gloss=step(.37,blocks.b)*step(blocks.r,.623)*step(abs(d.y),.29);
+    vec3 evening=vec3(.065,.125,.232)*blocks;
+    float lights=step(.797,randomCell(floor(e*vec2(307.,146.))));
+    evening+=vec3(.89,.625,.287)*lights*gloss;
+    vec3 c=mix(evening,mix(blocks*1.04+.08,vec3(.996,.682,.443)*blocks+.079,sunset),sqrt(daylight));
+    gl_FragColor=vec4(c,1.);
+    return;
+  }
   vec2 uv=vec2(atan(-d.x,d.z)*.15915494+.353,asin(d.y)*.245+.502);
   vec3 c=texture2D(sky,uv).rgb;
   c=mix(vec3(dot(c,vec3(.24,.62,.14))),c,.76);

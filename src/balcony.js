@@ -9,8 +9,9 @@ export function isBalconyRail({ mat, bounds }) {
 
 export function enclosure() {
   const parts = []
+  let action
   const profile = (mat, x, X, y, Y, z = glazingLine, depth = 0.052) =>
-    parts.push({ mat, bounds: [x, y, z - depth / 2, X, Y, z + depth / 2] })
+    parts.push({ mat, action, bounds: [x, y, z - depth / 2, X, Y, z + depth / 2] })
   const bottom = 0.095,
     top = 2.315
   const left = glazingEdges[0],
@@ -47,6 +48,7 @@ export function enclosure() {
     pane(a, b, sill, 1.151)
     profile('frame', a, b, 1.151, 1.205)
     rim('seal', a, b, 1.205, head, 0.005, 9.691, 0.039)
+    action = i === 1 ? 'west' : 'east'
     rim('sash', a + 0.005, b - 0.005, 1.21, head - 0.005, 0.041, 9.688, 0.062)
     pane(a + 0.046, b - 0.046, 1.251, head - 0.046)
     const handle = i === 1 ? b - 0.026 : a + 0.026
@@ -56,6 +58,7 @@ export function enclosure() {
     profile('sash', handle - 0.011, handle + 0.011, 1.41, 1.547, 9.595, 0.017)
     for (const y of [1.31, 2.068])
       profile('frame', hinge - 0.013, hinge + 0.013, y, y + 0.087, 9.653, 0.032)
+    action = undefined
   }
   return parts
 }

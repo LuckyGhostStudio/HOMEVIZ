@@ -1,5 +1,5 @@
 import { glazingEdges, glazingLine } from './balcony.js'
-import { footprints } from './oak/layout.js'
+import { obstacles } from './motion.js'
 import { platformZ, bareOpening, kitchenWindow, bathWindow, bays } from './windows.js'
 import { walls } from './house.js'
 import { rooms, mainPassage } from './places.js'
@@ -77,7 +77,15 @@ export function plan(id, full = false, scheme = null, mode = 'open') {
       <path d="M${bareOpening[0]} ${platformZ}H${bareOpening[1]}" ${scheme ? 'stroke="#b9d7e4" stroke-width=".13"' : 'stroke="#fff" stroke-dasharray=".1 .07" stroke-width=".07"'}/>
       <path d="M9 7.4h6.9M10.54 0H15.9" stroke="#fff9" stroke-width=".054"/>
       ${dimensions}
-      ${scheme ? '<g fill="#ffdbad44" stroke="#ffe5beac" stroke-width=".038">' + footprints[scheme].map((r) => rect(r, 'rx=".063"')).join('') + '</g>' : ''}
+      ${
+        scheme
+          ? '<g fill="#ffdbad44" stroke="#ffe5beac" stroke-width=".038">' +
+            obstacles(scheme)
+              .map((r) => rect(r, 'rx=".063"'))
+              .join('') +
+            '</g>'
+          : ''
+      }
       ${names}
       <g class="locator">
         <path d="M0 0l-1.55 -2.3Q0 -3.4 1.55 -2.3Z" fill="#ff914c" opacity=".47"/>

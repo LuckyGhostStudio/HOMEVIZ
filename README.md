@@ -12,6 +12,25 @@
 
 切换时保留视角。若站位与新方案的家具重叠，会自动移到同一房间的附近空位。房间缩略图、地图、测距、俯瞰图和碰撞随方案变化。本地实拍对照期间暂时显示毛坯，退出后恢复原方案和站位。
 
+## 全屋互动与高清全景
+
+[现代简约 · 客餐厅](https://luckyghoststudio.github.io/HOMEVIZ/?style=minimal&balcony=glazed) · [沙发坐姿全景](https://luckyghoststudio.github.io/HOMEVIZ/?style=minimal&tour=13) · [主卧全景](https://luckyghoststudio.github.io/HOMEVIZ/?style=minimal&tour=11) · [现代原木 · 大阳台](https://luckyghoststudio.github.io/HOMEVIZ/?style=oak&room=3)
+
+两套装修的 13 个空间都有本地操作。现代简约登记了 83 个可操作项，现代原木有 76 个，包含各个坐位、抽屉、柜门、设备和封窗后的通风窗。实际菜单随房间和阳台方案变化。可动对象沿设计好的路径运动，设备展示模拟效果。单个装饰品不能任意拖放。
+
+| 操作 | 电脑 | 手机 |
+| --- | --- | --- |
+| 使用物品 | 锁定鼠标后瞄准，出现提示时按 E | 轻点物品 |
+| 查看房间操作 | F 或「互动」 | 点「互动」 |
+| 切换主灯、切换情景 | L、T | 「互动」里可调主灯亮度和全屋色温 |
+| 坐下和起身 | 选座位，移动或空格起身 | 选座位，点起身或推动摇杆 |
+| 看日景全景 | P 进入，拖动环视，滚轮缩放，左右键换点，Esc 返回 | 点「全景」，拖动环视，点机位名选房间或点放大 |
+
+- 在客餐厅试试「观影」，联动遮光帘、电视和照明。也可以拉开餐椅再坐下，打开餐边柜或移动茶几检查过道。开合物品时请站到门扇或抽屉行程外。点「还原全屋物品和光照」保留所在房间，点「复位」回客餐厅。
+- 晴昼、黄昏、夜间、清晨、阴天、观影是六套光照预设。窗外为程序生成的示意街景，灯光用于方案比较，无法推算现场照度、日照时间和真实楼间距。
+- 每套方案含 15 个 4096 × 2048 全景机位，含额外的沙发和餐厅视角。客餐厅、阳台、沙发和餐厅支持原位对比开放阳台与封窗留栏。这四处的现代简约封窗留栏版另有 8192 × 4096 图像，在支持对应纹理尺寸的设备上手动加载。高清全景展示预渲染的固定日景，返回漫游可继续操作之前的物品。全景不展示无栏方案。
+- 在线地址可分享 `style`、`balcony`、`room` 或 `tour`，机位从 0 开始。操控状态不会随链接发送。网页初次载入不会下载全屋全景。移动设备建议保留「自适应」或选「流畅」，精细档和 8K 会占用更多显存。
+
 ## 阳台方案
 
 从沙发旁朝窗外看　[开放阳台](https://luckyghoststudio.github.io/HOMEVIZ/?style=minimal&view=window&balcony=open) · [封窗留栏](https://luckyghoststudio.github.io/HOMEVIZ/?style=minimal&view=window&balcony=glazed) · [封窗无栏预览](https://luckyghoststudio.github.io/HOMEVIZ/?style=minimal&view=window&balcony=clear)
@@ -57,7 +76,7 @@ npm ci
 npm run dev
 ```
 
-用支持 WebGL 2 的浏览器打开 Vite 显示的地址。执行 `npm run build` 可得到可离线使用的 `dist/index.html`，贴图、脚本和样式全部内嵌。也可以将这个文件放到静态站点。
+用支持 WebGL 2 的浏览器打开 Vite 显示的地址。执行 `npm run build` 可得到可离线使用的 `dist/index.html`，贴图、全景、脚本和样式全部内嵌，约 79 MiB。在线部署用 `npm run build:site`，按机位下载全景。
 
 - 电脑上单击画面空白处，直接移动鼠标转头。按 WASD 或方向键走路，按住 Shift 快跑，按空格跳跃，按住 C 蹲下。锁定鼠标后按住右键可放大观察，松开恢复。按 Esc 释放鼠标并恢复工具栏。如果浏览器限制鼠标锁定，仍可拖动画面环视。
 - 手机上用左下角摇杆走路，右手同时滑动转头。轻推慢走，向上推过摇杆外圈快跑，松开停步。点右下角「跳跃」可原地跳或跑跳，落地后可再次起跳。横屏、竖屏均可。
@@ -184,9 +203,29 @@ done
 
 先按上文生成毛坯工程。装修工程另存为 `.generated/HOMEVIZ-oak.blend` 和 `.generated/HOMEVIZ-minimal.blend`，集合 11 为家具与饰面，集合 12 为装修顶面及灯光，集合 13 保留隐藏的护栏保护膜，集合 14 为独立的封窗构件。14 台方案相机包含网页的 13 个站位和一个餐厅视角。Blender 使用独立的 Cycles 材质和灯光，画面与网页有差异。
 
+### 光照、互动与全景资产
+
+`src/life/catalog.js` 注册操作、拾取区域、座位和转轴。`studio.part` 绑定三维部件，Blender 对应物体带有 `homeviz_action` 自定义属性。活动门扇与家具同步更新通行边界和地图。实时渲染按相机视锥和不透明墙体筛选网格，远处曲面复用同一顶点缓冲中的稀疏索引。两套烘焙分别提供日景和灯光采样，运行时按房间灯光、窗帘状态和时段混合，部分接触阴影和玻璃反射单独更新。
+
+高清全景由 `tools/tour.cpp` 使用 Embree 在同一份模型上离线计算。漫反射复用多次反弹的光照采样，玻璃和镜面按视线追踪。Blender 工程可独立编辑，网页没有依赖 Blender 进程。日常开发直接沿用已提交的 WebP。重建时需先跑上面的两次 `tools/oak.sh`，另需 FFmpeg 的 v360 滤镜用于缩略图。
+
+```sh
+# 仅当更改窗外街景时
+g++ -std=c++17 -O3 -ffast-math -fopenmp tools/city.cpp -o .generated/city
+.generated/city > .generated/city.ppm
+convert .generated/city.ppm -quality 92 src/assets/city.webp
+
+# 先生成两套主全景，再在同一工作目录生成对比机位
+bash tools/tour.sh
+bash tools/balcony-tour.sh
+node tools/tour-thumbs.mjs
+```
+
 ## 发布到 GitHub Pages
 
-站点从 `gh-pages` 分支根目录发布。更新前在 `main` 运行 `npm test`、`npm run build` 和 `python3 tests/browser.py dist/index.html`。再将标准构建的 `dist/index.html` 复制到 `gh-pages` 的独立工作目录并推送，保留 `.nojekyll`。两个分支不需合并。发布后用 `python3 tests/browser.py https://luckyghoststudio.github.io/HOMEVIZ/` 验证。
+运行 `npm test`、`npm run build` 和 `npm run build:site`。安装 Python Playwright 和 Chromium 后可执行 `python3 tests/experience.py` 检查发布版触控操作、按需下载、全景切换和观影流程。离线检查见上文。
+
+站点从 `gh-pages` 分支根目录发布。将 `site-dist/` 的全部内容（包括 `assets/` 和 `tour/`）同步到该分支独立的工作目录，保留 `.nojekyll`。源码和离线单文件不放入发布分支。发布后检查 HTML、带哈希的脚本及全景资源均来自本次构建。
 
 ## 本地实拍资料
 

@@ -34,7 +34,7 @@ function add(g, rgb, emission) {
 }
 for (const { name, pieces } of interior(scheme)) {
   const items = []
-  for (const { material, g } of pieces) {
+  for (const { material, g, action } of pieces) {
     items.push([
       material,
       vertices.length / 10,
@@ -42,9 +42,19 @@ for (const { name, pieces } of interior(scheme)) {
       indices.length,
       g.index.count,
     ])
-    add(g, swatch(material, finishes), material === 'splash' ? -1 : (finishes[material][2] ?? 0))
+    add(
+      g,
+      swatch(material, finishes),
+      material === 'splash'
+        ? -1
+        : /^(chair|coffee|drawer|desk|kitchen|vanity|closet|buffet|washer|fridge|door|shade|sheer|blind|.*Door)/.test(
+              action,
+            )
+          ? -2
+          : (finishes[material][2] ?? 0),
+    )
   }
-  groups.push({ name, items })
+  groups.push({ name, items, actions: pieces.map((p) => p.action || null) })
 }
 const count = vertices.length / 10
 for (const {

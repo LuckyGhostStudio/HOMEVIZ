@@ -1,3 +1,5 @@
+import { tour } from './life/tour.js'
+import cityUrl from './assets/city.webp'
 import { isBalconyRail } from './balcony.js'
 import { balconyWindows } from './glazing.js'
 import { boxes, pipes, wraps } from './house.js'
@@ -125,7 +127,7 @@ function plumbing() {
   }
   return mergeGeometries(parts)
 }
-export async function createView(canvas) {
+export async function createView(canvas, invalidate = () => {}) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
@@ -135,16 +137,38 @@ export async function createView(canvas) {
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(67, 1, 0.025, 100)
   const loader = new T.TextureLoader()
-  const [atlas, grit, formwork, dust, skim, sky] = await Promise.all(
-    [light, aggregate, form, cement, plaster, outside].map((url) => loader.loadAsync(url)),
+  const [atlas, grit, formwork, dust, skim, city] = await Promise.all(
+    [light, aggregate, form, cement, plaster, cityUrl].map((url) => loader.loadAsync(url)),
   )
-  for (const t of [grit, formwork, dust, skim, sky]) {
+  for (const t of [grit, formwork, dust, skim]) {
     t.wrapS = t.wrapT = T.RepeatWrapping
     t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
   }
   atlas.minFilter = T.LinearFilter
   atlas.generateMipmaps = false
-  const uniforms = { atlas, grit, formwork, dust, skim, sky, brightness: 1, finished: false }
+  city.wrapS = T.RepeatWrapping
+  const uniforms = {
+    city,
+    warmth: 0.5,
+    daylight: 1,
+    sunset: 0,
+    computer: 0,
+    hob: 0,
+    detail: 1,
+    minimal: false,
+    circuits: Array.from({ length: 13 }, () => new T.Vector2(1, 1)),
+    accent: new T.Vector4(0, 1, 1, 1),
+    seats: new T.Vector4(0, 0, 0, 0),
+    tableMove: 0,
+    atlas,
+    grit,
+    formwork,
+    dust,
+    skim,
+    sky: city,
+    brightness: 1,
+    finished: false,
+  }
   for (const name in uniforms) uniforms[name] = { value: uniforms[name] }
   const opaque = new T.ShaderMaterial({ uniforms, vertexShader, fragmentShader })
   const glass = new T.ShaderMaterial({
@@ -163,10 +187,29 @@ export async function createView(canvas) {
   scene.add(film)
   const targets = [shell, scene.children[1]]
   const balcony = balconyWindows(uniforms.brightness)
+  let bareSky
   function furnish(scheme, mode = 'open') {
+    // The unrenovated study has a different backdrop. Defer that large
+    // texture until needed and keep the city fallback while it downloads.
+    if (!scheme && !bareSky) {
+      bareSky = loader.load(
+        outside,
+        (map) => {
+          map.wrapS = map.wrapT = T.RepeatWrapping
+          map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
+          uniforms.sky.value = map
+          invalidate()
+        },
+        undefined,
+        () => {
+          bareSky = null
+        },
+      )
+    }
     scene.remove(rail, balcony.trim, ...balcony.meshes)
     if (interior) scene.remove(interior)
     uniforms.finished.value = !!scheme
+    uniforms.minimal.value = scheme === 'minimal'
     film.visible = !scheme
     targets.length = 2
     if (!scheme || mode !== 'clear') {
@@ -181,7 +224,6 @@ export async function createView(canvas) {
       scene.add(interior)
       targets.push(...interior.children.filter((mesh) => !mesh.isReflector))
       if (mode !== 'open') {
-        balcony.prepare(renderer, scene, interior, skybox)
         scene.add(...balcony.meshes)
         targets.push(...balcony.meshes)
       }
@@ -199,6 +241,12 @@ export async function createView(canvas) {
     }),
   )
   scene.add(skybox)
+  function reflect() {
+    if (!interior || !scene.children.includes(balcony.meshes[0])) return
+    scene.remove(...balcony.meshes)
+    balcony.prepare(renderer, scene, interior, skybox, true)
+    scene.add(...balcony.meshes)
+  }
   const picker = new T.Raycaster()
   function pick(clientX, clientY) {
     const rect = canvas.getBoundingClientRect()
@@ -212,9 +260,19 @@ export async function createView(canvas) {
     return picker.intersectObjects(targets, false)[0]
   }
   const resolution = createResolutionController()
-  let fullRatio, minimumRatio
+  const photos = tour(renderer)
+  let fullRatio,
+    minimumRatio,
+    quality = 'auto'
+  function qualityMode(q) {
+    quality = q
+    uniforms.detail.value = q === 'lite' ? 0 : 1
+    resize()
+  }
   function adapt(now, moving) {
     const ratio = Math.max(minimumRatio, fullRatio * resolution(now, moving))
+    uniforms.detail.value =
+      quality === 'lite' || (quality === 'auto' && ratio < fullRatio * 0.72) ? 0 : 1
     if (Math.abs(renderer.getPixelRatio() - ratio) < 0.001) return false
     renderer.setPixelRatio(ratio)
     return true
@@ -222,8 +280,12 @@ export async function createView(canvas) {
   function resize() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight
-    fullRatio = Math.min(window.devicePixelRatio, 1.65, Math.sqrt(2800000 / (w * h)))
-    minimumRatio = Math.min(fullRatio, Math.sqrt(540000 / (w * h)))
+    fullRatio = Math.min(
+      window.devicePixelRatio,
+      quality === 'lite' ? 1.1 : quality === 'fine' ? 2.25 : 1.65,
+      Math.sqrt((quality === 'lite' ? 1120000 : quality === 'fine' ? 4500000 : 2800000) / (w * h)),
+    )
+    minimumRatio = Math.min(fullRatio, Math.sqrt((quality === 'fine' ? 540000 : 265000) / (w * h)))
     renderer.setPixelRatio(fullRatio)
     renderer.setSize(w, h, false)
     camera.aspect = w / h
@@ -239,6 +301,10 @@ export async function createView(canvas) {
     uniforms.brightness.value = brightness
     camera.rotation.set(pos.pitch, -pos.heading, 0, 'YXZ')
     camera.position.set(pos.x, pos.level + eye, pos.z)
+    if (photos.ready) {
+      renderer.render(photos.scene, camera)
+      return
+    }
     skybox.position.copy(camera.position)
     interior?.userData.prepare(camera)
     renderer.render(scene, camera)
@@ -250,7 +316,21 @@ export async function createView(canvas) {
     }
   }
   resize()
-  return { furnish, targets, draw, resize, adapt, pick, camera, scene, reference }
+  return {
+    photos,
+    reflect,
+    qualityMode,
+    uniforms,
+    furnish,
+    targets,
+    draw,
+    resize,
+    adapt,
+    pick,
+    camera,
+    scene,
+    reference,
+  }
 }
 
 // Omit caps fully covered by a neighbouring opaque box, e.g. at lintels.

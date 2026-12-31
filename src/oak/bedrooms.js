@@ -45,8 +45,10 @@ export function bedrooms(s) {
       [l, 1],
       [r, -1],
     ]) {
-      curtain(x + k * 0.201, front + sign * 0.111, 0.348, 2.614)
-      curtain(x + k * 0.487, front + sign * 0.078, 0.235, 2.606, 'curtain', 0.644)
+      s.part('shade' + Math.floor(l) + (k > 0 ? 'L' : 'R'), () => {
+        curtain(x + k * 0.201, front + sign * 0.111, 0.348, 2.614)
+        curtain(x + k * 0.487, front + sign * 0.078, 0.235, 2.606, 'curtain', 0.644)
+      })
     }
     box('ash', center, 2.612, front + sign * 0.121, r - l - 0.035, 0.032, 0.106)
     bench((a + b) * 0.5, z, b - a - 0.05, 0.636)
@@ -107,13 +109,16 @@ export function bedrooms(s) {
       )
       // Tailor the duvet and folded blanket over the mattress returns.
       function fold(m, start, depth, height, fall) {
-        drape(m, 36, 29, (u, v) => {
+        drape(m, 52, 38, (u, v) => {
           const q = (u - 0.5) * (w + 0.44),
             edge = Math.max(0, Math.abs(q) - w / 2 + 0.048)
           const a = Math.min(PI / 2, edge * 14.9)
           const X = start - depth * v + 0.012 * cos(q * 11) * sin(PI * v)
           const ridge =
-            0.011 * sin(X * 21 + q * 6) + 0.007 * sin(23 * q + X * 7) + 0.006 * cos(11 * q + X * 19)
+            0.011 * sin(X * 21 + q * 6) +
+            0.007 * sin(23 * q + X * 7) +
+            0.006 * cos(11 * q + X * 19) +
+            0.004 * sin(q * 36 + X * 13 + sin(X * 11) * 2)
           const extra = m === 'linen' ? 0 : m === 'flax' ? 0.048 : 0.026
           const Z =
             edge > 0
@@ -245,8 +250,10 @@ export function bedrooms(s) {
   for (const h of [0.967, 2.276]) box('graphite', 8.89, h, 0.53, 1.758, 0.049, 0.079)
   panel('splash', 8.89, 1.621, 0.531, 1.749, 1.271, 'z+', 2)
   box('graphite', 8.481, 1.573, 0.582, 0.021, 0.153, 0.034, 0.005)
-  for (let i = 0; i < 7; i++)
-    box('flax', 8.892, 2.307 - i * 0.05, 0.675, 1.887, 0.046, 0.056, 0.016, 3)
+  s.part('blind', () => {
+    for (let i = 0; i < 7; i++)
+      box('flax', 8.892, 2.307 - i * 0.05, 0.675, 1.887, 0.046, 0.056, 0.016, 3)
+  })
   box('oak', 8.892, 2.362, 0.675, 1.934, 0.068, 0.092, 0.012, 3)
   switchPlate(9.209, 2.92, PI / 2)
   box('mist', 7.635, 1.303, 1.78, 0.05, 2.603, 2.242, 0, 7)
@@ -261,7 +268,12 @@ export function bedrooms(s) {
   books(8.929, 0.686, 2.754, 0.69)
   box('ash', 10.152, 0.749, 1.379, 0.461, 0.057, 1.337, 0.012, 12)
   box('oak', 10.182, 0.374, 0.923, 0.406, 0.732, 0.378, 0.011, 6)
-  for (const y of [0.167, 0.396, 0.619]) box('ivory', 9.971, y, 0.921, 0.028, 0.211, 0.356, 0.005)
+  ;[0.167, 0.396, 0.619].forEach((y, i) =>
+    s.part('desk' + i, () => {
+      box('ivory', 9.971, y, 0.921, 0.028, 0.211, 0.356, 0.005)
+      s.drawer(9.984, y - 0.083, 0.921, -1, 0.32, 0.26, 0.148)
+    }),
+  )
   if (s.minimal) {
     box('walnut', 10.357, 1.15, 1.355, 0.053, 0.697, 1.26, 0, 10)
     box('light', 10.199, 1.347, 1.356, 0.01, 0.019, 1.164)
@@ -290,8 +302,10 @@ export function bedrooms(s) {
   end(4.28, 9.24, 10.2, 1, 2.625, 2.32)
   bay(9.1, 12.22, 9.88, 11.72, false)
   casing(9.24, 10.2, 4.2)
-  box('ash', 10.701, 1.15, 4.34, 0.965, 2.273, 0.046, 0.005, 6)
-  box('brass', 10.284, 1.079, 4.383, 0.021, 0.265, 0.042, 0.004)
+  s.part('studioDoor', () => {
+    box('ash', 10.701, 1.15, 4.34, 0.965, 2.273, 0.046, 0.005, 6)
+    box('brass', 10.284, 1.079, 4.383, 0.021, 0.265, 0.042, 0.004)
+  })
   box('oak', 10.197, 2.327, 4.34, 2.033, 0.073, 0.087, 0.006)
   switchPlate(11.37, 4.28, -PI / 2)
   for (const z of [4.88, 6.716]) light(11.35, z)

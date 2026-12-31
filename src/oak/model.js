@@ -10,6 +10,13 @@ export function studio() {
     matrix = new T.Matrix4(),
     seed = 40213
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+  let action = ''
+  function part(id, build) {
+    const parent = action
+    action = id
+    build()
+    action = parent
+  }
   function section(name) {
     group = { name, pieces: [] }
     parts.push(group)
@@ -29,7 +36,7 @@ export function studio() {
       new T.Matrix4().makeRotationFromEuler(new T.Euler(...rotation)).setPosition(x, y, z),
     )
     g.applyMatrix4(matrix)
-    group.pieces.push({ material, g })
+    group.pieces.push({ material, g, action })
   }
   // Flat rectangles are sampled more densely than the hidden sides of solids.
   function panel(m, x, y, z, w, h, facing, density = 16) {
@@ -86,6 +93,11 @@ export function studio() {
             b = 1 - (p.y / half.y) ** 2,
             f = 1 - (p.z / half.z) ** 2
           const t = loft * (0.89 + 0.11 * sin(47 * p.y + 8 * p.z + sin(p.x * 22)))
+          const seam =
+            0.0028 *
+            (sin(p.z * 39 + sin(12 * p.y)) + 0.5 * sin(57 * p.y - 4 * p.z)) *
+            Math.min(1, loft * 52)
+          p.addScaledVector(n, seam * (1 - a * b * f))
           p.x += n.x * b * f * t
           p.y += n.y * a * f * t
           p.z += n.z * a * b * t
@@ -132,5 +144,12 @@ export function studio() {
     g.computeVertexNormals()
     put(m, g)
   }
-  return { parts, section, at, put, box, panel, rod, tube, turn, oval, drape, random }
+  function drawer(x, y, z, sign, width, depth, h) {
+    box('honey', x - (sign * depth) / 2, y, z, depth, 0.012, width)
+    box('honey', x - sign * depth, y + h / 2, z, 0.012, h, width)
+    for (const k of [-1, 1])
+      box('honey', x - (sign * depth) / 2, y + h / 2, z + (k * width) / 2, depth, h, 0.013)
+    box('mat', x - (sign * depth) / 2, y + 0.007, z, depth - 0.022, 0.002, width - 0.02)
+  }
+  return { drawer, part, parts, section, at, put, box, panel, rod, tube, turn, oval, drape, random }
 }
