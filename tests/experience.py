@@ -43,6 +43,18 @@ with sync_playwright() as pw:
             '()=>document.querySelector("#station").textContent.includes("15")'
         )
 
+    assert page.locator("#livingHud").is_visible()
+    assert not page.locator("#toolbar").is_visible()
+    shot("living")
+    jump = page.locator("#jump").bounding_box()
+    stick = page.locator("#stick").bounding_box()
+    hand = page.locator("#hand").bounding_box()
+    assert jump["x"] > stick["x"] + stick["width"]
+    assert jump["y"] > hand["y"] + hand["height"]
+    touch("#volume")
+    assert page.locator("#volume").get_attribute("aria-pressed") == "false"
+    touch("#volume")
+    touch("#toDesign")
     touch("#live")
     assert page.locator(".times button").count() == 6
     assert page.locator(".dimmer label").first.bounding_box()["height"] < 32

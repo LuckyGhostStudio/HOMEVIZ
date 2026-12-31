@@ -136,6 +136,7 @@ export async function createView(canvas, invalidate = () => {}) {
   })
   const scene = new T.Scene()
   const camera = new T.PerspectiveCamera(67, 1, 0.025, 100)
+  camera.layers.enable(2) // Keep the visitor out of the cached glass reflection.
   const loader = new T.TextureLoader()
   const [atlas, grit, formwork, dust, skim, city] = await Promise.all(
     [light, aggregate, form, cement, plaster, cityUrl].map((url) => loader.loadAsync(url)),
@@ -148,6 +149,7 @@ export async function createView(canvas, invalidate = () => {}) {
   atlas.generateMipmaps = false
   city.wrapS = T.RepeatWrapping
   const uniforms = {
+    fridgeLight: 0,
     city,
     warmth: 0.5,
     daylight: 1,
@@ -158,7 +160,8 @@ export async function createView(canvas, invalidate = () => {}) {
     minimal: false,
     circuits: Array.from({ length: 13 }, () => new T.Vector2(1, 1)),
     accent: new T.Vector4(0, 1, 1, 1),
-    seats: new T.Vector4(0, 0, 0, 0),
+    seats: new T.Vector4(),
+    chairDrift: new T.Vector4(),
     tableMove: 0,
     atlas,
     grit,
@@ -293,7 +296,7 @@ export async function createView(canvas, invalidate = () => {}) {
     camera.updateProjectionMatrix()
   }
   const reference = panorama()
-  function draw(pos, eye, brightness, split = 0, zoom = 1) {
+  function draw(pos, eye, brightness, split = 0, zoom = 1, beforeRender) {
     if (camera.zoom !== zoom) {
       camera.zoom = zoom
       camera.updateProjectionMatrix()
@@ -305,6 +308,8 @@ export async function createView(canvas, invalidate = () => {}) {
       renderer.render(photos.scene, camera)
       return
     }
+    camera.updateMatrixWorld()
+    beforeRender?.()
     skybox.position.copy(camera.position)
     interior?.userData.prepare(camera)
     renderer.render(scene, camera)
@@ -317,6 +322,9 @@ export async function createView(canvas, invalidate = () => {}) {
   }
   resize()
   return {
+    get inventory() {
+      return interior?.userData.inventory
+    },
     photos,
     reflect,
     qualityMode,

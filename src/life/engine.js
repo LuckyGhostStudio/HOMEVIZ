@@ -66,7 +66,14 @@ export function home(view, pos, notify, refresh) {
         u.warmth.value = 0.5
       }
     }
-    objects = view.targets.filter((m) => m.userData.action)
+    const byId = new Map(actions.map((a) => [a.id, a]))
+    objects = view.targets
+      .filter((m) => m.userData.action)
+      .map((mesh) => {
+        const key = mesh.userData.action
+        const a = byId.get(key) ?? byId.get(key.slice(0, -1))
+        return { mesh, key, a }
+      })
     changed = true
     update(0)
     if (scheme && mode !== 'open') view.reflect()
@@ -97,7 +104,7 @@ export function home(view, pos, notify, refresh) {
       return
     }
     if (seat?.requires === a.id) return notify('请先起身')
-    const end = 1 - goals[a.id]
+    const end = goals[a.id] >= 0.5 ? 0 : 1
     if (a.block && !canSweep(a, values[a.id], end, pos))
       return notify('这里需要开合空间，后退一步再试')
     goals[a.id] = end
@@ -124,12 +131,7 @@ export function home(view, pos, notify, refresh) {
       busy ||= next !== end
     }
     if (changed || moved) {
-      for (const mesh of objects) {
-        const key = mesh.userData.action
-        const a = actions.find(
-          (a) =>
-            a.id === key || (a.curtain && key.startsWith(a.id) && key.length === a.id.length + 1),
-        )
+      for (const { mesh, key, a } of objects) {
         if (!a) continue
         mesh.matrixAutoUpdate = false
         mesh.matrix.copy(transform(a, values[a.id], key.slice(-1)))
@@ -155,7 +157,12 @@ export function home(view, pos, notify, refresh) {
       u.daylight.value = sun
       u.sunset.value = dusk
       u.tableMove.value = values.coffee
-      u.seats.value.set(...[0, 1, 2, 3].map((i) => values['chair' + i]))
+      for (let i = 0; i < 4; i++) {
+        const chair = actions.find((a) => a.id === 'chair' + i)
+        const fraction = values[chair.id]
+        u.seats.value.setComponent(i, (Math.abs(chair.delta[0]) * fraction) / 0.45)
+        u.chairDrift?.value.setComponent(i, chair.delta[2] * fraction)
+      }
       u.accent.value.set(values.tv, values.reading, values.pendant, values.strip)
       u.computer.value = values.pc
       u.hob.value = values.hob
@@ -219,6 +226,59 @@ export function home(view, pos, notify, refresh) {
   }
   return {
     setup,
+    get actions() {
+      return actions
+    },
+    enabled,
+    value: (id) => values[id] ?? 0,
+    goal: (id) => goals[id] ?? 0,
+    // Direct manipulation shares the collision preflight and map updates
+    // with automated motion. Leave the mechanism where the user let go.
+    drag(a, fraction) {
+      if (!enabled(a) || seat?.requires === a.id) return false
+      const end = T.MathUtils.clamp(fraction, 0, 1)
+      if (a.block && !canSweep(a, values[a.id], end, pos)) return false
+      goals[a.id] = values[a.id] = end
+      changed = true
+      refresh()
+      return true
+    },
+    // Allow sideways movement as the seat clears the table. Each chair
+    // keeps its own bay, so pushing back never crosses a neighbouring leg.
+    moveChair(a, dx, dz) {
+      if (!a.id.startsWith('chair') || seat?.requires === a.id) return false
+      const i = Number(a.id.at(-1)),
+        side = i < 2 ? -1 : 1
+      const x = side * T.MathUtils.clamp(side * dx, 0, 0.77)
+      const fraction = Math.min(1, Math.abs(x) / 0.45)
+      const z = T.MathUtils.clamp(
+        dz,
+        (i % 2 ? -0.055 : -0.68) * fraction,
+        (i % 2 ? 0.68 : 0.055) * fraction,
+      )
+      const start = values[a.id]
+      const oldX = a.delta[0] * start,
+        oldZ = a.delta[2] * start
+      const path = {
+        point: [a.point[0] + oldX, a.point[1], a.point[2] + oldZ],
+        size: a.size,
+        delta: [x - oldX, 0, z - oldZ],
+      }
+      if (!canSweep(path, 0, 1, pos)) return false
+      a.delta = fraction ? [x / fraction, 0, z / fraction] : [side * 0.45, 0, 0]
+      const dine = actions.find((item) => item.requires === a.id)
+      dine.seat[0] = a.point[0] + a.delta[0]
+      dine.seat[1] = a.point[2] + a.delta[2]
+      goals[a.id] = values[a.id] = fraction
+      changed = true
+      refresh()
+      return true
+    },
+    switchLight(id) {
+      bulbs[id] = bulbs[id] ? 0 : 1
+      changed = true
+      refresh()
+    },
     stand,
     run,
     pick,

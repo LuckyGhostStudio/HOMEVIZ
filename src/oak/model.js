@@ -17,6 +17,13 @@ export function studio() {
     build()
     action = parent
   }
+  // Tag existing detail geometry without changing the light atlas offsets.
+  function item(name, kind, build) {
+    const start = group.pieces.length
+    build()
+    const tag = { name, kind }
+    for (let i = start; i < group.pieces.length; i++) group.pieces[i].item = tag
+  }
   function section(name) {
     group = { name, pieces: [] }
     parts.push(group)
@@ -151,5 +158,21 @@ export function studio() {
       box('honey', x - (sign * depth) / 2, y + h / 2, z + (k * width) / 2, depth, h, 0.013)
     box('mat', x - (sign * depth) / 2, y + 0.007, z, depth - 0.022, 0.002, width - 0.02)
   }
-  return { drawer, part, parts, section, at, put, box, panel, rod, tube, turn, oval, drape, random }
+  return {
+    item,
+    drawer,
+    part,
+    parts,
+    section,
+    at,
+    put,
+    box,
+    panel,
+    rod,
+    tube,
+    turn,
+    oval,
+    drape,
+    random,
+  }
 }

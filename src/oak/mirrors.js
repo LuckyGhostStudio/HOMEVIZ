@@ -26,6 +26,8 @@ export function mirrorFor(panel) {
       }`,
     },
   })
+  mirror.camera.layers.enable(2)
+  mirror.camera.layers.enable(1) // The head is visible only to mirrors.
   mirror.getRenderTarget().texture.type = T.UnsignedByteType
   mirror.rotation.y = (sign * Math.PI) / 2
   mirror.position.copy(center)

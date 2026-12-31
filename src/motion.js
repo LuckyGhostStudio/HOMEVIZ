@@ -1,3 +1,4 @@
+import { clearance, nearest } from './life/leaf.js'
 import { footprints, fixedFootprints, viewpoints } from './oak/layout.js'
 import { boxes, slabs, pipes } from './house.js'
 import { rooms, roomAt } from './places.js'
@@ -18,7 +19,10 @@ export function liveLayout(scheme, rects) {
   const base = fixedFootprints[scheme]
   dynamic[scheme] = rects ? [...base, ...rects] : null
   layouts[scheme] = rects
-    ? [...blockers, ...dynamic[scheme].map(([x, z, X, Z]) => ({ bounds: [x, 0, z, X, 2, Z] }))]
+    ? [
+        ...blockers,
+        ...dynamic[scheme].map((r) => ({ bounds: [r[0], 0, r[1], r[2], 2, r[3]], frame: r.frame })),
+      ]
     : fitted[scheme]
 }
 export const obstacles = (scheme) => dynamic[scheme] || footprints[scheme]
@@ -54,8 +58,14 @@ export function clear(x, z, scheme = null) {
   if (!roomAt(x, z)) return false
   for (const {
     bounds: [a, , b, A, , B],
+    frame,
   } of layouts[scheme] ?? blockers) {
-    if (distance(x, a, A) ** 2 + distance(z, b, B) ** 2 < radius ** 2) return false
+    if (
+      frame
+        ? clearance(frame, x, z) < radius
+        : distance(x, a, A) ** 2 + distance(z, b, B) ** 2 < radius ** 2
+    )
+      return false
   }
   return !drains.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < (p.r + radius) ** 2)
 }
@@ -76,8 +86,10 @@ function slide(pos, dx, dz) {
   }
   for (const {
     bounds: [a, , b, A, , B],
+    frame,
   } of layouts[scheme] ?? blockers) {
-    project(Math.max(a, Math.min(A, x)), Math.max(b, Math.min(B, z)), radius)
+    if (frame) project(...nearest(frame, x, z), radius)
+    else project(Math.max(a, Math.min(A, x)), Math.max(b, Math.min(B, z)), radius)
   }
   for (const p of drains) project(p.x, p.z, radius + p.r)
   if (clear(x, z, scheme)) {

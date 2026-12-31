@@ -1,0 +1,399 @@
+/* The walk HUD uses only the edge of the screen. Transient labels never
+   interfere with the look surface or with the other thumb's capture. */
+#livingHud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.play-mode {
+  --right: max(var(--edge), env(safe-area-inset-right));
+  --left: max(var(--edge), env(safe-area-inset-left));
+}
+#livingHud button {
+  pointer-events: auto;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.play-mode :is(header, #mini, #lower, #hotspots, #lockHelp, #use),
+.play-mode:not(.touch) #stick,
+.viewing #livingHud,
+.comparing #toLife,
+.measuring #toLife {
+  display: none !important;
+}
+#toLife {
+  gap: 6px;
+  font-size: 14px;
+  padding: 0 15px;
+}
+#hudTop {
+  position: absolute;
+  left: var(--left);
+  right: var(--right);
+  top: max(24px, env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#location {
+  gap: 12px;
+  text-align: left;
+  text-shadow: 0 2px 7px #16140f88;
+  filter: drop-shadow(0 1px 3px #1d18154d);
+}
+#location small {
+  display: block;
+  font: bold 10px Arial;
+  letter-spacing: 2px;
+  margin-bottom: 3px;
+}
+#location strong {
+  font-size: 18px;
+  letter-spacing: 0.06em;
+  font-weight: 550;
+  line-height: 1.35;
+}
+#location .lucide {
+  width: 16px;
+}
+#hudTools,
+#toDesign,
+#hand,
+#context,
+#introKeys,
+#secondary,
+#mobileIntro {
+  color: white;
+  background: #1e2224a6;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    inset 0 0 0 1px #ffffff29,
+    0 3px 15px #100d0b14;
+  border-radius: 28px;
+}
+#hudTools {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 2px 5px;
+}
+#hudTools button {
+  height: 42px;
+  min-width: 44px;
+  gap: 7px;
+  font-size: 13px;
+  border-radius: 24px;
+}
+#hudTools #timeOfDay {
+  padding: 0 13px;
+}
+#timeOfDay .lucide {
+  color: #ffdaa1;
+}
+#volume[aria-pressed='true'] .lucide-volume-x,
+#volume[aria-pressed='false'] .lucide-volume-2 {
+  display: none;
+}
+#toDesign,
+#enterWalk {
+  height: 46px;
+  gap: 9px;
+  padding: 0 19px;
+  background: #fffcf6f2;
+  color: #21201d;
+  font-size: 14px;
+  font-weight: 550;
+  border-radius: 25px;
+}
+#entryHint,
+#introKeys,
+#extraHint,
+#mobileIntro,
+#context {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: var(--bottom);
+  white-space: nowrap;
+}
+#entryHint {
+  text-align: center;
+  bottom: calc(var(--bottom) + 13px);
+  font-size: 13px;
+  text-shadow: 0 1px 4px #000a;
+}
+#enterWalk {
+  box-shadow: 0 4px 22px #17140e38;
+  margin: 0 auto 17px;
+  padding: 0 25px;
+  height: 50px;
+  font-size: 15px;
+}
+#livingHud kbd {
+  font:
+    550 12px/1.5 Arial,
+    sans-serif;
+  letter-spacing: 1px;
+  border: 1px solid #fff9;
+  border-radius: 5px;
+  padding: 3px 6px;
+  margin-right: 6px;
+  background: #1a1a1a3d;
+}
+#entryHint kbd:not(:first-child) {
+  margin-left: 12px;
+}
+.playing #hudTop,
+.playing #entryHint,
+.touch #entryHint,
+.engaged #entryHint,
+#introKeys,
+#mobileIntro,
+#secondary {
+  display: none;
+}
+.playing #introKeys,
+.touch:not(.practiced) #mobileIntro {
+  display: block;
+  padding: 12px 18px;
+  font-size: 13px;
+  animation: instruction 5s both;
+}
+@keyframes instruction {
+  0%,
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+#mobileIntro {
+  bottom: calc(var(--bottom) + 165px);
+}
+#hand {
+  position: absolute;
+  gap: 5px;
+  padding: 10px 16px;
+  min-height: 43px;
+  left: 50%;
+  top: 58%;
+  transform: translateX(-50%);
+  font-size: 14px;
+  touch-action: none;
+}
+#hand .lucide {
+  display: none;
+}
+#hand kbd {
+  color: #29281e;
+  background: #ffedcf;
+  border-color: #ffedcf;
+}
+#extraHint {
+  font-size: 13px;
+  text-shadow:
+    0 1px 4px #000,
+    0 1px 9px #000c;
+  color: #fff;
+}
+#context {
+  pointer-events: auto;
+  touch-action: pan-y;
+  max-height: calc(85dvh - 76px);
+  overflow-y: auto;
+  border-radius: 20px;
+  padding: 6px;
+  min-width: 188px;
+  bottom: 12%;
+  z-index: 7;
+}
+#context button {
+  height: 44px;
+  font-size: 14px;
+  border-radius: 15px;
+  padding: 0 16px;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 18px;
+}
+#context button[aria-pressed='true'] {
+  color: #201e1a;
+  background: #fff0db;
+}
+.choosing :is(#hand, #secondary, #extraHint, #entryHint, #introKeys, #mobileIntro),
+.engaged :is(#mobileIntro, #introKeys) {
+  display: none !important;
+}
+.play-mode #reticle {
+  display: block;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  pointer-events: none;
+  width: 5px;
+  height: 5px;
+  background: #fffe;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #221e1666,
+    0 1px 6px #0007;
+}
+.play-mode #reticle.ready {
+  box-shadow:
+    0 0 0 4px #48322066,
+    0 0 0 5px #ffefcdcc;
+  background: #fff1d0;
+}
+.play-mode.touch #stick {
+  bottom: calc(var(--bottom) + 12px);
+  width: 116px;
+  height: 116px;
+  opacity: 0.82;
+  background-color: #2a2b2b66;
+}
+.play-mode.touch #jump {
+  bottom: calc(var(--bottom) + 18px);
+  right: calc(18px + var(--right));
+  width: 57px;
+  height: 57px;
+}
+.touch #hand {
+  left: auto;
+  top: auto;
+  right: var(--right);
+  bottom: calc(var(--bottom) + 90px);
+  transform: none;
+  border-radius: 42px;
+  flex-direction: column;
+  font-size: 12px;
+  min-width: 82px;
+  min-height: 76px;
+  padding: 10px 11px;
+  box-shadow: 0 0 0 1.5px #ffdfa6dd;
+  background: #191b1bbf;
+}
+.touch #hand kbd {
+  display: none;
+}
+.touch #hand .lucide {
+  display: block;
+  width: 23px;
+  height: 23px;
+  color: #ffdaa1;
+}
+.touch #secondary {
+  display: flex;
+  position: absolute;
+  bottom: calc(var(--bottom) + 30px);
+  right: calc(var(--right) + 83px);
+  font-size: 12px;
+  min-height: 45px;
+  padding: 0 15px;
+}
+.touch #extraHint {
+  bottom: calc(var(--bottom) + 192px);
+  max-width: 87vw;
+  font-size: 12px;
+}
+.touch #context {
+  bottom: calc(var(--bottom) + 100px);
+}
+@media (hover: hover) {
+  #hudTools button:hover,
+  #context button:hover {
+    background-color: #ffffff30;
+  }
+  #toDesign:hover,
+  #enterWalk:hover {
+    background: #fff1da;
+  }
+}
+@media (max-width: 780px) {
+  #hudTop {
+    gap: 7px;
+    top: max(17px, env(safe-area-inset-top));
+  }
+  #location {
+    gap: 6px;
+  }
+  #location svg:first-child {
+    width: 27px;
+  }
+  #location .lucide {
+    width: 12px;
+  }
+  #location small {
+    font-size: 8px;
+  }
+  #location strong {
+    font-size: 14px;
+  }
+  #hudTools {
+    padding: 1px 3px;
+  }
+  #hudTools button {
+    min-width: 36px;
+    height: 38px;
+  }
+  #timeOfDay span {
+    display: none;
+  }
+  #hudTools #timeOfDay {
+    padding: 0;
+  }
+  #toDesign,
+  #toLife {
+    font-size: 12px;
+    height: 40px;
+    padding: 0 12px;
+  }
+  #toDesign .lucide,
+  #toLife .lucide {
+    display: none;
+  }
+  header:has(#toLife:not([hidden])) #brand {
+    font-size: 0;
+    gap: 0;
+  }
+  header:has(#toLife:not([hidden])) nav {
+    gap: 5px;
+  }
+}
+@media (max-width: 370px) {
+  #location svg:first-child,
+  #location .lucide {
+    display: none;
+  }
+  #hudTools button {
+    min-width: 32px;
+  }
+  #hudTop {
+    left: 12px;
+    right: 12px;
+  }
+}
+@media (max-height: 500px) {
+  .touch #context {
+    bottom: var(--bottom);
+    max-height: calc(100dvh - 100px);
+  }
+  .touch #extraHint,
+  #mobileIntro {
+    bottom: var(--bottom);
+    max-width: 40vw;
+    white-space: normal;
+    text-align: center;
+  }
+  .touch #hand {
+    min-height: 62px;
+    bottom: calc(var(--bottom) + 79px);
+  }
+  #entryHint {
+    bottom: var(--bottom);
+  }
+}

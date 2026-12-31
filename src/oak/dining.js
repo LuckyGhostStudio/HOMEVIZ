@@ -78,7 +78,9 @@ export function dining(s) {
             ],
             36,
           )
-          pot(side === j ? 'jade' : 'stone', 0, 0.016, 0, 0.07, 0.051, 2)
+          s.item('餐碗', 'bowl', () => {
+            pot(side === j ? 'jade' : 'stone', 0, 0.016, 0, 0.07, 0.051, 2)
+          })
           for (const a of [0, 0.012])
             rod('walnut', [-0.109, 0.008, 0.148 + a], [0.114, 0.008, 0.148 + a], 0.002, 0.004)
         })

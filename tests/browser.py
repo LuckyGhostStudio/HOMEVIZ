@@ -160,6 +160,8 @@ with sync_playwright() as p:
         page.wait_for_selector('#tourBack', state='hidden')
         assert not errors, errors
         print('PASS embedded panoramas with the server stopped', flush=True)
+    if page.is_visible('#toDesign'):
+        page.click('#toDesign')
     initial = marker()
     assert page.get_attribute('#oak','aria-pressed') == 'true'
     page.click('#bare')
@@ -323,6 +325,8 @@ with sync_playwright() as p:
 
     page = visit(browser, 390, 844, mobile=True)
     session = page.context.new_cdp_session(page)
+    if page.is_visible('#toDesign'):
+        page.tap('#toDesign')
     initial = marker()
     page.tap('#bare')
     frames()

@@ -2,7 +2,7 @@
 // occlusion mask can darken a window without re-baking the whole apartment.
 uniform vec2 circuits[13]; // daylight transmission, lamps
 uniform vec4 accent; // TV, reading, pendant, linear
-uniform vec4 seats;
+uniform vec4 seats,chairDrift;
 uniform float warmth, tableMove, daylight, sunset, computer, hob, detail;
 uniform bool minimal;
 uniform sampler2D city;
@@ -30,7 +30,7 @@ float contacts(vec2 pt){
     result-=.26*shadow(diff,vec2(.245,.49),.23)+.16*shadow(diff,vec2(.236,.463),.052);
  }else if(pt.x<4.99){
     for(int i=0;i<4;i++){
-      vec2 chair=vec2(3.426+(i<2?-1.:1.)*((minimal?.615:.658)+.45*seats[i]),5.334+(i%2==1?1.:-1.)*(minimal?.362:.381));
+      vec2 chair=vec2(3.426+(i<2?-1.:1.)*((minimal?.615:.658)+.45*seats[i]),5.334+(i%2==1?1.:-1.)*(minimal?.362:.381)+chairDrift[i]);
       vec2 q=abs(pt-chair);
       result-=.17*shadow(q,vec2(.11),.27)+.42*shadow(abs(q-vec2(.19)),vec2(.01),.065);
     }

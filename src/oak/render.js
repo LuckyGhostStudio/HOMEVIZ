@@ -126,6 +126,9 @@ function createInterior(scheme, shared, radiance, night, finishes, oakMap, woven
   let offset = 0
   const group = new T.Group()
   const mirrors = []
+  const loose = new Map(),
+    solids = []
+  group.userData.inventory = { loose, solids }
   const glass = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -144,7 +147,41 @@ function createInterior(scheme, shared, radiance, night, finishes, oakMap, woven
   group.renderOrder = -1
   for (const { pieces, name } of interior(scheme)) {
     const batches = new Map()
-    for (const { material: m, g, action } of pieces) {
+    for (const { material: m, g, action, item } of pieces) {
+      if (item) {
+        if (!loose.has(item)) loose.set(item, [])
+        loose.get(item).push({ g, rgb: swatch(m, finishes) })
+        offset += g.attributes.position.count
+        continue
+      }
+      // Store real shelf, tabletop and drawer dimensions for portable objects.
+      if (
+        [
+          'BoxGeometry',
+          'CylinderGeometry',
+          'LatheGeometry',
+          'PlaneGeometry',
+          'SphereGeometry',
+        ].includes(g.type)
+      ) {
+        g.computeBoundingBox()
+        const box = g.boundingBox,
+          size = box.getSize(new T.Vector3())
+        if (
+          box.min.y < 2.15 &&
+          box.max.y > 0.015 &&
+          size.x * size.z + size.y * (size.x + size.z) > 0.026 &&
+          (!action || !/^(shade|sheer|blind)/.test(action))
+        ) {
+          solids.push({
+            box,
+            action,
+            round:
+              ['CylinderGeometry', 'LatheGeometry'].includes(g.type) &&
+              Math.abs(size.x - size.z) < 0.001,
+          })
+        }
+      }
       if (m === 'splash') {
         group.add(new T.Mesh(g, glass))
         offset += g.attributes.position.count

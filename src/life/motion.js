@@ -1,3 +1,4 @@
+import { leafFrame, clearance } from './leaf.js'
 import { Box3, Matrix4, Vector3 } from 'three'
 import { radius } from '../motion.js'
 
@@ -31,12 +32,19 @@ export function target(a, t = 0, side = '') {
 }
 export function rect(a, t) {
   const { min, max } = target(a, t)
-  return [min.x, min.z, max.x, max.z]
+  const result = [min.x, min.z, max.x, max.z]
+  if (a.pivot) result.frame = leafFrame(a, t)
+  return result
 }
 export function canSweep(a, start, end, player) {
   // Follow the arc too, since both endpoints can clear the player.
   for (let i = 0; i <= 14; i++) {
-    const [x, z, X, Z] = rect(a, start + ((end - start) * i) / 14)
+    const t = start + ((end - start) * i) / 14
+    if (a.pivot) {
+      if (clearance(leafFrame(a, t), player.x, player.z) < radius - 1e-6) return false
+      continue
+    }
+    const [x, z, X, Z] = rect(a, t)
     if (
       Math.hypot(Math.max(x - player.x, 0, player.x - X), Math.max(z - player.z, 0, player.z - Z)) <
       radius - 0.000001

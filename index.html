@@ -58,6 +58,9 @@
         <button data-mode="clear" title="封窗并隐藏护栏，仅供视觉对比 (G)">封窗无栏</button>
       </div>
       <nav>
+        <button id="toLife" class="glass" title="进入生活模式 (Tab)">
+          <i data-lucide="footprints"></i>生活模式
+        </button>
         <button class="glass" id="compare">
           <i data-lucide="columns-2"></i><span>实景对照</span>
         </button>
@@ -131,6 +134,50 @@
       </svg>
       跳跃
     </button>
+    <div id="livingHud" hidden>
+      <div id="hudTop">
+        <button id="location" title="切换房间" aria-label="切换房间">
+          <svg
+            viewBox="0 0 36 36"
+            width="36"
+            height="36"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.6"
+            stroke-linejoin="round"
+          >
+            <path d="M4 29V12L18 4l14 8v17M10 33V16l8-5 8 5v17" />
+            <path d="M4 22l14 8 14-8" stroke="#ffd097" />
+          </svg>
+          <span><small>HOMEVIZ</small><strong id="place"></strong></span>
+          <i data-lucide="chevron-down"></i>
+        </button>
+        <div id="hudTools">
+          <button id="timeOfDay" title="切换光照 (T)" aria-label="切换光照">
+            <i data-lucide="sun-medium"></i><span></span>
+          </button>
+          <button id="volume" title="环境音效" aria-label="环境音效">
+            <i data-lucide="volume-2"></i><i data-lucide="volume-x"></i>
+          </button>
+          <button id="guide" title="操作指南" aria-label="操作指南">
+            <i data-lucide="circle-help"></i>
+          </button>
+        </div>
+        <button id="toDesign" title="设计模式 (Tab)">
+          <i data-lucide="panels-top-left"></i>设计模式
+        </button>
+      </div>
+      <div id="entryHint">
+        <button id="enterWalk"><i data-lucide="mouse"></i>点击画面开始漫游</button>
+        <div><kbd>WASD</kbd>移动 <kbd>E</kbd>互动 <kbd>Esc</kbd>释放鼠标</div>
+      </div>
+      <div id="introKeys"><kbd>E</kbd>互动　 长按查看更多　 <kbd>Tab</kbd>设计模式</div>
+      <span id="mobileIntro">左手移动 · 右手转向 · 轻触物品</span>
+      <button id="hand" hidden><kbd>E</kbd><i data-lucide="hand"></i><span></span></button>
+      <span id="extraHint"></span>
+      <button id="secondary" hidden></button>
+      <div id="context" hidden role="group" aria-label="当前物品操作"></div>
+    </div>
     <aside id="actions" class="glass" aria-label="房间互动" hidden></aside>
     <button id="use" class="glass" hidden></button>
     <span id="feedback" class="glass" role="status" hidden></span>

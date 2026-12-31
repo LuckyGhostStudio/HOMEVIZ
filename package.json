@@ -12,6 +12,7 @@
     "build:site": "HOMEVIZ_ONLINE=1 vite build --outDir site-dist"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
     "lucide": "^0.544.0",
     "three": "0.180.0"
   },

@@ -1,6 +1,6 @@
 varying vec3 p,n,lit,nightLit;
 varying vec4 paint;
-uniform float brightness;
+uniform float brightness, fridgeLight;
 uniform sampler2D baked,oakMap,woven,boards,grit,skim,dust;
 
 float line(float x,float pitch,float w) {
@@ -137,6 +137,9 @@ void main(){
   if(room==2) {
     light+=accent.x*vec3(.019,.048,.079)*max(0.,1.-distance(p,vec3(8.65,1.38,5.74))*.54);
     if(p.y<.025&&N.y>.95)base*=contacts(p.xz);
+  }
+  if(room==4&&fridgeLight>.01&&p.x<.705&&abs(p.z-4.175)<.334&&abs(p.y-1.345)<.58){
+    light+=vec3(.36,.39,.45)*fridgeLight;
   }
   if(room==4&&hob>.01){
     float dist=length(vec2(p.x-.43,abs(p.z-4.996)-.184));

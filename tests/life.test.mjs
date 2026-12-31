@@ -41,6 +41,7 @@ function simulation(scheme) {
   const uniforms = {
     circuits: { value: rooms.map(() => new T.Vector2()) },
     seats: { value: new T.Vector4() },
+    chairDrift: { value: new T.Vector4() },
     accent: { value: new T.Vector4() },
   }
   for (const name of ['daylight', 'sunset', 'computer', 'hob', 'tableMove', 'warmth'])
@@ -67,6 +68,29 @@ function simulation(scheme) {
   return { action, settle, life, uniforms, pos, warnings, scene }
 }
 for (const scheme of ['minimal', 'oak']) {
+  test(scheme + ' / a chair moved sideways keeps its contact, seat and footprint together', () => {
+    const { life, pos, uniforms, settle, action } = simulation(scheme)
+    const a = life.actions.find((a) => a.id === 'chair0')
+    const dx = -0.55,
+      dz = -0.39
+    assert.ok(life.moveChair(a, dx, dz))
+    settle()
+    const x = a.point[0] + dx,
+      z = a.point[2] + dz
+    assert.ok(!clear(x, z, scheme))
+    assert.equal(uniforms.chairDrift.value.x, dz)
+    action('dine0')
+    assert.equal(pos.x, x)
+    assert.equal(pos.z, z)
+    assert.ok(!life.moveChair(a, 0, 0))
+    life.stand()
+    action('chair0')
+    assert.equal(life.value(a.id), 0)
+    assert.ok(clear(x, z, scheme))
+    life.reset()
+    assert.equal(uniforms.chairDrift.value.x, 0)
+    life.setup(null, 'open')
+  })
   test(scheme + ' / each actuator has physical parts and every space has a control', () => {
     const actions = catalog(scheme)
     const pieces = interior(scheme)

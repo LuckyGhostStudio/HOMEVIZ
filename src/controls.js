@@ -2,6 +2,7 @@
 // capture, or switch to another tab must always stop ongoing movement.
 export function bindControls({
   canvas,
+  getGestures,
   stick,
   jumpButton,
   pins,
@@ -44,6 +45,7 @@ export function bindControls({
     thumb.style.transform = 'none'
   }
   function clearInput() {
+    getGestures?.()?.cancel()
     keys.clear()
     jumpPending = false
     drag = null
@@ -96,15 +98,18 @@ export function bindControls({
     refresh()
   })
   document.addEventListener('mousemove', (e) => {
+    if (locked() && getGestures?.()?.move(e.movementX, e.movementY)) return
     if (locked() && isWalking()) look(e.movementX * 0.0017, e.movementY * 0.0017, true)
   })
   canvas.addEventListener('contextmenu', (e) => {
     if (locked()) e.preventDefault()
   })
   document.addEventListener('mousedown', (e) => {
+    if (locked() && getGestures?.()?.down(e.button)) return
     if (locked() && e.button === 2) focus = true
   })
   document.addEventListener('mouseup', (e) => {
+    if (locked()) getGestures?.()?.up(e.button)
     if (e.button === 2) focus = false
   })
 
@@ -145,6 +150,7 @@ export function bindControls({
     drag = null
     if (moved) return
     if (pin) return pin.click()
+    if (e.pointerType === 'mouse' && isWalking() && getGestures?.()?.dismiss()) return
     if (e.pointerType === 'mouse' && isWalking()) enter()
     else tap(e.clientX, e.clientY)
   })
@@ -204,6 +210,7 @@ export function bindControls({
   })
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return
+    if (e.target.matches?.('input')) return
     if (e.code === 'Space' && isWalking()) {
       if (!locked() && e.target.closest?.('button')) return
       e.preventDefault()
@@ -228,5 +235,5 @@ export function bindControls({
       focus,
     }
   }
-  return { release, clearInput, motion }
+  return { enter, release, clearInput, motion }
 }

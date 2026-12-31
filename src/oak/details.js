@@ -5,21 +5,24 @@ export function details(s) {
     at(x, y, z, 0.08, () => {
       for (let i = 0; i < 3; i++) {
         const cover = ['umber', 'book', 'ivory'][i]
-        at(0, 0.032 * k * i, 0, [0.04, -0.08, 0.11][i], () => {
-          for (const h of [0.002, 0.03]) box(cover, 0, h * k, 0, 0.263 * k, 0.004 * k, 0.192 * k)
-          box(cover, 0, 0.016 * k, -0.094 * k, 0.263 * k, 0.028 * k, 0.005 * k)
-          box('paper', 0, 0.016 * k, 0, 0.257 * k, 0.026 * k, 0.182 * k)
-          for (let j = 0; j < 3; j++)
-            box(
-              'graphite',
-              -0.044 * k,
-              0.0323 * k,
-              (j * 0.01 - 0.041) * k,
-              (0.12 - j * 0.026) * k,
-              0.0005,
-              0.005 * k,
-            )
-        })
+        const volume = () =>
+          at(0, 0.032 * k * i, 0, [0.04, -0.08, 0.11][i], () => {
+            for (const h of [0.002, 0.03]) box(cover, 0, h * k, 0, 0.263 * k, 0.004 * k, 0.192 * k)
+            box(cover, 0, 0.016 * k, -0.094 * k, 0.263 * k, 0.028 * k, 0.005 * k)
+            box('paper', 0, 0.016 * k, 0, 0.257 * k, 0.026 * k, 0.182 * k)
+            for (let j = 0; j < 3; j++)
+              box(
+                'graphite',
+                -0.044 * k,
+                0.0323 * k,
+                (j * 0.01 - 0.041) * k,
+                (0.12 - j * 0.026) * k,
+                0.0005,
+                0.005 * k,
+              )
+          })
+        if (i === 2) s.item('画册', 'book', volume)
+        else volume()
       }
     })
   }

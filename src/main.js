@@ -1,4 +1,16 @@
-import { SunMedium, Aperture, Hand, Moon, Sunset, RotateCw } from 'lucide'
+import { game } from './play/game.js'
+import {
+  Footprints,
+  PanelsTopLeft,
+  Volume2,
+  VolumeX,
+  SunMedium,
+  Aperture,
+  Hand,
+  Moon,
+  Sunset,
+  RotateCw,
+} from 'lucide'
 import { home, periods } from './life/engine.js'
 import { stops, hasHD, hasBalcony } from './life/tour.js'
 import './life/life.css'
@@ -59,6 +71,10 @@ const icons = () =>
       Box,
       Aperture,
       Hand,
+      Footprints,
+      PanelsTopLeft,
+      Volume2,
+      VolumeX,
       SunMedium,
       Moon,
       Sunset,
@@ -108,7 +124,8 @@ const balconyMode = () => selected ?? (pos.scheme === 'minimal' ? 'glazed' : 'op
 const atWindow = { x: 5.1, z: 5.78, heading: (176 * Math.PI) / 180, pitch: (-6 * Math.PI) / 180 }
 if (params.get('view') === 'window' && params.get('room') !== '3') Object.assign(pos, atWindow)
 let guardTimer
-let life,
+let play,
+  life,
   toastTimer,
   aim,
   pan = null,
@@ -123,6 +140,7 @@ function showLayout() {
   const mode = balconyMode()
   view.furnish(pos.scheme, mode)
   life?.setup(pos.scheme, mode)
+  play?.setup(pos.scheme)
   $('#live').hidden = $('#tour').hidden = !pos.scheme || comparing
   $('#actions').hidden = true
   $('#balcony').hidden = !pos.scheme
@@ -205,6 +223,7 @@ for (const button of balconyButtons) button.onclick = () => selectBalcony(button
 let relocateTimer
 function applyLayout(scheme) {
   if (pan || comparing || scheme === pos.scheme) return
+  play.relocate()
   life.stand()
   if (scheme) lastDesign = scheme
   points.length = 0
@@ -243,6 +262,7 @@ function goToRoom(id) {
     loadPano(id)
     return
   }
+  play.relocate()
   life.stand()
   if (comparing) {
     openStation(id)
@@ -352,7 +372,7 @@ const origin = new Vector3()
 let testedScheme, testedMode
 const occluded = new Map()
 function showHotspots() {
-  if (document.pointerLockElement === canvas) return
+  if (play.active || document.pointerLockElement === canvas) return
   const seen = []
   if (
     !origin.equals(view.camera.position) ||
@@ -439,6 +459,7 @@ function toggleCompare(on) {
   if (on) {
     view.furnish(null)
     life.setup(null, 'open')
+    play.setup(null)
     $('#live').hidden = $('#tour').hidden = true
     $('#balcony').hidden = $('#guardNote').hidden = true
   } else showLayout()
@@ -477,6 +498,7 @@ divider.onpointermove = (e) => {
 function reset() {
   life.stand()
   life.reset()
+  play.reset()
   if (comparing) toggleCompare(false)
   setMeasure(false)
   goToRoom(2)
@@ -594,7 +616,12 @@ function openDialog(kind) {
   } else {
     panel.innerHTML = `
       <p>宜昌银河中南里 · 135-1 户型<br>约 135.29 m² 建筑面积 · 四室两厅两卫</p>
-      <h3>体验家居</h3>
+      <h3>生活模式</h3>
+      <p>按 Tab 或点右上角切换生活与设计模式。生活模式点左上角选择房间，点太阳切换时段，扬声器控制音效。</p>
+      <p>看向物品按 E 或点击鼠标左键，按住左键推拉房门、窗帘、抽屉和餐椅。长按 E 查看更多，滚轮选择后松开 E。也可以按 F 打开选择，再按 E 确认。</p>
+      <p>拿起物品后按 I 查看，右键拖动旋转，滚轮调整距离。对准平面看到落点圈时按 Q 放置，悬空时按 Q 松手。遥控器和饮品可直接按 E 使用。坐在床沿后长按 E 可躺下，移动或空格起身。</p>
+      <p>手机轻点物品，或对准后点右侧互动键。按住并拖动互动键可控制开合或拉动餐椅，长按不动显示更多。选择「拿近查看」后滑动旋转，点画面结束。手机可在设计模式中切换方案、看全景与调节画质。</p>
+      <h3>设计模式</h3>
       <p>电脑进入第一人称后瞄准物品按 E，手机直接点物品。点「互动」或按 F 查看本房间所有操作，L 控制主灯，T 切换六种光照情景，P 打开全景。移动或按空格起身。复位会还原所有物品。</p>
       <p>全景展示方案的预渲染日景，不随漫游操作变化，客餐厅和阳台可原位对比开放、封窗留栏。拖动环视，使用箭头或点机位名切换。离开全景后回到进入时的漫游状态。</p>
       <h3>全屋方案对比</h3>
@@ -657,6 +684,7 @@ function turn(dx, dy) {
 
 const controls = bindControls({
   canvas,
+  getGestures: () => play?.gestures,
   stick: $('#stick'),
   jumpButton: $('#jump'),
   pins: $('#hotspots'),
@@ -679,6 +707,10 @@ const controls = bindControls({
       dirty = true
       return
     }
+    if (play?.active && play.rotating) {
+      play.rotate(dx * 180, dy * 180)
+      return
+    }
     const scale = options.sensitivity / Math.max(1, walker.zoom)
     if (mouse && options.softMouse && !comparing && !measuring)
       mouseTurn.add(dx * scale * 0.8, dy * scale * 0.8)
@@ -691,6 +723,7 @@ const controls = bindControls({
         $('#actions').hidden = true
         return
       }
+      if (play.active) return play.tap(x, y)
       const target = life.pick(x, y)
       if (target) doAction(target)
       return
@@ -714,6 +747,7 @@ window.addEventListener('keydown', (e) => {
     if (e.code === 'ArrowLeft') stepTour(-1)
     return
   }
+  if (play.keyDown(e)) return
   if (!measuring && !comparing && pos.scheme) {
     if (e.code === 'KeyE') {
       const a = aim || life.seat
@@ -765,9 +799,29 @@ life = home(view, pos, feedback, (layout = false) => {
     occluded.clear()
   }
 })
+play = game({
+  pos,
+  view,
+  life,
+  canvas,
+  controls,
+  options,
+  menu: openDialog,
+  notify: feedback,
+  initial: params.get('mode') !== 'design' && initialStyle !== 'bare',
+  invalidate() {
+    dirty = true
+  },
+  measuring: () => measuring,
+  paused: () => comparing || !!pan || modal.open,
+})
 showLayout()
 
 function interactionHint() {
+  if (play.active) {
+    play.hint()
+    return
+  }
   const allowed = pos.scheme && !measuring && !comparing && !modal.open && !pan
   aim = allowed ? life.pick(innerWidth / 2, innerHeight / 2) : null
   const locked = document.pointerLockElement === canvas
@@ -843,6 +897,7 @@ function renderActions() {
   $('#fold').onclick = () => (el.hidden = true)
   $('#restoreHome').onclick = () => {
     life.reset()
+    play.reset()
     renderActions()
   }
   $('#dimmer').oninput = (e) => {
@@ -929,6 +984,7 @@ function startTour(start) {
   controls.release()
   if (measuring) setMeasure(false)
   $('#actions').hidden = true
+  play.suspend(true)
   document.body.classList.add('viewing')
   pan = { ...pos, id: -1, zoom: 1, level: view.camera.position.y }
   pan.alternate = (pos.scheme === 'minimal') === (balconyMode() === 'open')
@@ -949,6 +1005,7 @@ function closeTour() {
     history.replaceState(null, '', url)
   }
   view.photos.close()
+  play.suspend(false)
   shareLayout()
   document.body.classList.remove('viewing')
   $('#panels').hidden = true
@@ -993,28 +1050,34 @@ function frame(t) {
     return
   }
   if (!comparing && life.update(dt)) dirty = true
+  if (!comparing && play.tick(dt)) dirty = true
   if (!comparing && !modal.open && dt > 0) {
     mouseTurn.advance(dt, turn)
     const input = controls.motion()
     const wasAirborne = walker.airborne
-    if (life.seat && (input.jump || input.forward || input.right)) {
-      life.stand()
+    if (life.seat && !play.busy && (input.jump || input.forward || input.right)) {
+      if (play.active) play.leave()
+      else life.stand()
       input.jump = false
     }
-    if (!life.seat && walker.advance(pos, input, options, dt)) dirty = true
+    if (!play.busy && !life.seat && walker.advance(pos, input, options, dt)) dirty = true
     if (wasAirborne !== walker.airborne) document.body.classList.toggle('airborne', walker.airborne)
   }
   if (view.adapt(t, dirty) || dirty) {
-    view.draw(
-      pos,
+    const p = play.viewPose(
       comparing
         ? surveys[station][2]
         : life.seat
           ? life.seat.seat[3]
           : options.eye + (measuring ? 0 : walker.eyeOffset),
+    )
+    view.draw(
+      p,
+      p.y - p.level,
       options.brightness,
       photoReady ? split : 0,
       comparing || measuring ? 1 : walker.zoom,
+      () => play.render(p, walker.airborne),
     )
     updateMap()
     drawMeasure()
