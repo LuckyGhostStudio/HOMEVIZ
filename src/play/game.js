@@ -521,7 +521,6 @@ export function game({
   $('#toLife').onclick = () => mode(true)
   $('#toDesign').onclick = () => mode(false)
   $('#location').onclick = () => menu('switch')
-  $('#enterWalk').onclick = () => controls.enter()
   $('#timeOfDay').onclick = () => life.choose((life.period + 1) % periods.length)
   const audioButton = $('#volume')
   audioButton.setAttribute('aria-pressed', sound.enabled)

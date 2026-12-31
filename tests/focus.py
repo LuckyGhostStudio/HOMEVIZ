@@ -33,12 +33,13 @@ with sync_playwright() as pw:
         e=>e.name.includes('/visitor-') && e.name.endsWith('.glb') && e.decodedBodySize>0)"""
     )
     print("PASS visitor downloaded", flush=True)
-    page.locator("#scene").click(position={"x": 150, "y": 130})
-    page.wait_for_function(
-        "document.pointerLockElement===document.querySelector('#scene')"
-    )
-
-    print("PASS pointer lock", flush=True)
+    locked = """document.pointerLockElement===document.querySelector('#scene')
+                 && document.body.classList.contains('playing')"""
+    page.mouse.move(150, 130)
+    page.mouse.down()
+    page.wait_for_function(locked)
+    page.mouse.up()
+    print("PASS pointer locked before release", flush=True)
 
     # Distribute input over animation frames, as a mouse does. Keep this
     # deterministic even when Chromium's software renderer is very slow.
@@ -83,7 +84,36 @@ with sync_playwright() as pw:
     page.wait_for_function("document.querySelector('#hand').hidden")
     turn([2100])
     prompt("打开冷藏室")
-    page.keyboard.press("e")
+    # The entry press must not open the door. While still holding the
+    # button, turn further than the remaining space beside the window.
+    page.keyboard.press("Escape")
+    page.wait_for_function(
+        "!document.pointerLockElement && !document.body.classList.contains('playing')"
+    )
+    page.mouse.move(150, 130)
+    page.mouse.down()
+    page.wait_for_function(locked)
+    print("PASS relock with button held", flush=True)
+    page.evaluate("""()=>{
+       window.travel = []
+       document.addEventListener('mousemove', e=>{
+         if (document.pointerLockElement) travel.push([e.clientX,e.movementX])
+       })
+    }""")
+    page.mouse.move(930, 130)
+    page.wait_for_function("document.querySelector('#hand').hidden")
+    page.mouse.up()
+    assert page.evaluate(locked)
+    page.mouse.move(150, 130)
+    travel = page.evaluate("travel")
+    assert (
+        len({x for x, _ in travel}) == 1
+        and sum(dx for _, dx in travel if dx > 0) >= 780
+    ), travel
+    prompt("打开冷藏室")
+    print("PASS Esc, relock, continuous look across the viewport edge", flush=True)
+    page.mouse.down()
+    page.mouse.up()
     prompt("拿起冷饮")
     page.keyboard.press("e")
     prompt("喝一口")

@@ -7,6 +7,8 @@ export function bindControls({
   jumpButton,
   pins,
   start,
+  walk,
+  feedback,
   isWalking,
   look,
   tap,
@@ -20,6 +22,7 @@ export function bindControls({
   let drag = null
   let stickId = null
   let jumpPending = false
+  let primaryDown = false
   let focus = false,
     pushing = false
   let joyX = 0,
@@ -48,52 +51,83 @@ export function bindControls({
     getGestures?.()?.cancel()
     keys.clear()
     jumpPending = false
+    primaryDown = false
     drag = null
     stopStick()
     focus = false
     stop()
   }
   function release() {
+    pendingLock = false
     clearInput()
     if (locked()) document.exitPointerLock()
   }
 
-  const label = start.querySelector('span')
+  const entries = [start, walk].map((button) => {
+    const label = button.querySelector('span')
+    return { button, label, text: label.textContent }
+  })
+  let pendingLock = false,
+    legacyLock = false
   function fallback() {
-    label.textContent = '鼠标未锁定，按住拖动或点此重试'
+    if (!pendingLock || locked()) return
+    pendingLock = false
+    for (const { label } of entries) label.textContent = '鼠标未锁定，点击重试'
+    feedback('请允许浏览器锁定鼠标，或按住左键拖动环视')
+  }
+  function request(...args) {
+    const result = canvas.requestPointerLock(...args)
+    // Earlier implementations signal failure only through pointerlockerror.
+    legacyLock = result === undefined
+    return result
   }
   async function enter() {
-    if (locked() || !isWalking()) return
-    if (!canvas.requestPointerLock) return
+    if (locked() || pendingLock || !isWalking() || !canvas.requestPointerLock) return
+    pendingLock = true
     try {
-      // Prefer device deltas without OS acceleration. Older browsers may
-      // reject the option, ignore it or signal failure via pointerlockerror.
+      await request({ unadjustedMovement: true })
+    } catch (err) {
+      if (!pendingLock) return
+      // Keep raw input where available, with standard pointer lock elsewhere.
+      if (err?.name !== 'NotSupportedError' && !(err instanceof TypeError)) return fallback()
       try {
-        await canvas.requestPointerLock({ unadjustedMovement: true })
-      } catch (err) {
-        if (err?.name !== 'NotSupportedError' && !(err instanceof TypeError)) throw err
-        await canvas.requestPointerLock()
+        await request()
+      } catch {
+        fallback()
       }
-    } catch {
-      fallback()
     }
   }
-  if (!canvas.requestPointerLock) {
-    label.textContent = '拖动环视'
-    start.disabled = true
+  for (const { button, label } of entries) {
+    if (!canvas.requestPointerLock) {
+      label.textContent = '按住左键拖动环视'
+      button.disabled = true
+    }
+    button.onpointerdown = (e) => {
+      if (e.pointerType === 'mouse' && e.button === 0) {
+        e.preventDefault()
+        enter()
+      }
+    }
+    button.onclick = (e) => {
+      if (e.detail === 0 || e.pointerType === 'touch' || e.pointerType === 'pen') enter()
+    }
   }
-  start.onclick = enter
-  document.addEventListener('pointerlockerror', fallback)
+  document.addEventListener('pointerlockerror', () => {
+    if (legacyLock) fallback()
+  })
   document.addEventListener('pointerlockchange', () => {
     drag = null
     if (locked()) {
-      if (!isWalking()) return release()
+      if (!pendingLock || !isWalking()) return release()
       stopStick()
-      start.blur()
-      label.textContent = '点击画面进入第一人称'
+      for (const { button, label, text } of entries) {
+        button.blur()
+        label.textContent = text
+      }
     } else {
       clearInput()
     }
+    pendingLock = false
     body.classList.toggle('playing', locked())
     refresh()
   })
@@ -105,18 +139,31 @@ export function bindControls({
     if (locked()) e.preventDefault()
   })
   document.addEventListener('mousedown', (e) => {
-    if (locked() && getGestures?.()?.down(e.button)) return
-    if (locked() && e.button === 2) focus = true
+    if (!locked()) return
+    if (e.button === 0) primaryDown = true
+    if (getGestures?.()?.down(e.button)) return
+    if (e.button === 2) focus = true
   })
   document.addEventListener('mouseup', (e) => {
+    // The click that acquired lock has no matching interaction press.
+    if (e.button === 0 && !primaryDown) return
+    if (e.button === 0) primaryDown = false
     if (locked()) getGestures?.()?.up(e.button)
     if (e.button === 2) focus = false
   })
 
   function beginLook(e, pin = null) {
     if (e.button !== 0 || locked() || drag) return
+    const entering = e.pointerType === 'mouse' && isWalking()
+    if (entering && getGestures?.()?.dismiss()) return
     canvas.setPointerCapture(e.pointerId)
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, pin }
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, pin, entering }
+    if (entering) {
+      // Acquire lock on the initial press, even if the player immediately
+      // turns. Suppress the compatibility mousedown that could use an item.
+      e.preventDefault()
+      enter()
+    }
   }
   canvas.addEventListener('pointerdown', (e) => beginLook(e))
   // Transfer touch capture to the canvas, so a swipe that happens to start
@@ -127,7 +174,7 @@ export function bindControls({
     beginLook(e, e.target.closest('.pin'))
   })
   canvas.addEventListener('pointermove', (e) => {
-    if (drag?.id !== e.pointerId || locked()) return
+    if (drag?.id !== e.pointerId || locked() || pendingLock) return
     const dx = e.clientX - drag.x,
       dy = e.clientY - drag.y
     const touch = e.pointerType === 'touch'
@@ -146,13 +193,11 @@ export function bindControls({
   })
   canvas.addEventListener('pointerup', (e) => {
     if (drag?.id !== e.pointerId) return
-    const { moved, pin } = drag
+    const { moved, pin, entering } = drag
     drag = null
-    if (moved) return
+    if (moved || entering) return
     if (pin) return pin.click()
-    if (e.pointerType === 'mouse' && isWalking() && getGestures?.()?.dismiss()) return
-    if (e.pointerType === 'mouse' && isWalking()) enter()
-    else tap(e.clientX, e.clientY)
+    tap(e.clientX, e.clientY)
   })
   function cancelDrag(e) {
     if (drag?.id === e.pointerId) drag = null
@@ -217,7 +262,7 @@ export function bindControls({
       if (!e.repeat) requestJump()
       return
     }
-    if (e.code === 'Escape' && locked()) release()
+    if (e.code === 'Escape' && (locked() || pendingLock)) release()
     if (e.code.startsWith('Arrow')) e.preventDefault()
     keys.add(e.code)
   })
@@ -235,5 +280,5 @@ export function bindControls({
       focus,
     }
   }
-  return { enter, release, clearInput, motion }
+  return { release, clearInput, motion }
 }
