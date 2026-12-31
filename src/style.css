@@ -549,7 +549,21 @@ input[type='checkbox'] {
   font: 700 27px Arial;
   letter-spacing: 5px;
 }
+#loader img {
+  width: min(85vw, 620px);
+  max-height: 50vh;
+  object-fit: contain;
+  margin-top: 18px;
+  border-radius: 12px;
+}
+#loader.loading img,
+#loader:not(.loading) div {
+  display: none;
+}
 #loader p {
+  text-align: center;
+  line-height: 1.7;
+  max-width: min(85vw, 440px);
   font-size: 13px;
   color: #fffc;
   letter-spacing: 1px;

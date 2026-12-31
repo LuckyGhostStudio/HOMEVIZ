@@ -13,10 +13,9 @@ const data = rooms.map(({ id }) =>
   }),
 )
 const html = readFileSync('dist/index.html', 'utf8')
-writeFileSync(
-  output,
-  html.replace(
-    '<head>',
-    () => '<head><script>window.HOMEVIZ_TOUR=' + JSON.stringify(data) + '</script>',
-  ),
-)
+// Keep the encoding declaration within the first 1024 bytes, including
+// when opened from disk with no HTTP charset header.
+const insertAt = html.indexOf('<script')
+if (insertAt < 0) throw Error('No app script found in dist/index.html')
+const tour = `<script>window.HOMEVIZ_TOUR=${JSON.stringify(data)}</script>`
+writeFileSync(output, html.slice(0, insertAt) + tour + html.slice(insertAt))

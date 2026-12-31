@@ -1,12 +1,31 @@
-"""Chromium integration checks. Pass the URL of a running build as argv[1]."""
+"""Chromium integration checks. Pass a running URL or a single offline HTML file."""
 import math
 import os
 import re
 import sys
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 url = sys.argv[1] if len(sys.argv) > 1 else 'http://localhost:5173'
+offline_file = Path(url) if not url.startswith(('http://', 'https://')) else None
 errors = []
+
+
+def open_offline(page):
+    # Supply only the file bytes. Fail on any external asset request.
+    page.context.set_offline(True)
+    target = 'https://homeviz.invalid/'
+
+    def resource(route):
+        if route.request.url == target and route.request.is_navigation_request():
+            route.fulfill(path=offline_file, content_type='text/html')
+        else:
+            errors.append('Unexpected request in offline build: ' + route.request.url[:120])
+            route.abort()
+
+    page.route('**/*', resource)
+    page.goto(target, timeout=40000)
+    assert page.evaluate('document.characterSet') == 'UTF-8'
 
 
 def visit(browser, width, height, mobile=False):
@@ -15,7 +34,10 @@ def visit(browser, width, height, mobile=False):
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text[:500]) if m.type == 'error' else None)
     page.set_default_timeout(15000)
-    page.goto(url)
+    if offline_file:
+        open_offline(page)
+    else:
+        page.goto(url)
     page.wait_for_selector('#loader', state='hidden')
     page.wait_for_function("document.querySelector('#current').innerText=='客餐厅'")
     return page
@@ -69,6 +91,13 @@ def check_thumbs(width, height):
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM', '/usr/bin/chromium'),
                                 args=['--enable-unsafe-swiftshader'])
+    if offline_file:
+        preview = browser.new_page(java_script_enabled=False, viewport={'width': 390, 'height': 844})
+        open_offline(preview)
+        assert '静态预览' in preview.inner_text('#loader')
+        assert preview.locator('#loader img').evaluate('image => image.naturalWidth > 0')
+        preview.context.close()
+        print('PASS static offline preview without scripts', flush=True)
     page = visit(browser, 1280, 760)
     page.locator('.pin:visible').first.click()
     page.wait_for_function("document.querySelector('#current').innerText!='客餐厅'")

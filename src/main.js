@@ -62,11 +62,15 @@ const hasTour = !!window.HOMEVIZ_TOUR
 if (!hasTour) $('#compare').innerHTML = '<i data-lucide="box"></i><span>三维俯瞰</span>'
 icons()
 
+const loader = $('#loader')
+loader.classList.add('loading')
+loader.querySelector('p').textContent = '正在载入三维空间'
 let view
 try {
   view = await createView(canvas)
 } catch (e) {
-  $('#loader p').textContent = '无法载入场景，请使用支持 WebGL 2 的浏览器并开启硬件加速'
+  loader.classList.remove('loading')
+  loader.querySelector('p').textContent = '无法载入场景，请使用支持 WebGL 2 的浏览器并开启硬件加速'
   throw e
 }
 const pos = spawn(2)
@@ -443,4 +447,4 @@ function frame(t) {
   requestAnimationFrame(frame)
 }
 frame(last)
-$('#loader').hidden = true
+loader.hidden = true
