@@ -20,9 +20,17 @@ void main(){
   if(kind<9){
     vec3 lm=texture2D(atlas,atlasUV).rgb;
     float grains=texture2D(grit,st*.425).g-.477;
+    float smudge=texture2D(skim,st*.254).r-.536;
+    // Continue the wall paint across recessed lintels and exposed beam returns.
+    // Keep the original concrete imprints and service marks in survey mode.
+    if (materialID<0.) {
+      vec3 paint=vec3(.956,.922,.861)*(.976+.086*grains+.052*smudge);
+      vec3 incident=.51+.66*lm;
+      gl_FragColor=vec4(paint*clamp(incident,.45,1.026)*brightness,1.);
+      return;
+    }
     vec3 earth=texture2D(dust,st*.357).rgb;
     float stain=earth.g-.351;
-    float smudge=texture2D(skim,st*.254).r-.536;
     float form=texture2D(formwork,st*.326).r-.635;
     float grey=1.;
     vec3 tint=vec3(1.016,.999,.975);

@@ -1,5 +1,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { BoxGeometry } from 'three'
+import { viewpoints } from '../src/oak/layout.js'
+import { ground } from '../src/motion.js'
 import { oak } from '../src/oak/index.js'
 import { swatch, finishes } from '../src/oak/materials.js'
 import { boxes } from '../src/house.js'
@@ -35,7 +37,7 @@ for (const { name, pieces } of oak()) {
       indices.length,
       g.index.count,
     ])
-    add(g, swatch(material), finishes[material][2] ?? 0)
+    add(g, swatch(material), material === 'splash' ? -1 : (finishes[material][2] ?? 0))
   }
   groups.push({ name, items })
 }
@@ -52,7 +54,20 @@ for (const {
   )
 }
 console.log('Interior samples', count, 'triangles including shell', indices.length / 3)
-writeFileSync('.generated/oak.json', JSON.stringify({ groups, finishes }))
+writeFileSync(
+  '.generated/oak.json',
+  JSON.stringify({
+    groups,
+    finishes,
+    views: Object.values(viewpoints).map(({ x, z, yaw, pitch }) => [
+      x,
+      z,
+      yaw,
+      pitch,
+      ground(x, z, true),
+    ]),
+  }),
+)
 writeFileSync(
   '.generated/oak.bin',
   Buffer.concat(

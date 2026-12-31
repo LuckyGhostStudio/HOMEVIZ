@@ -12,8 +12,8 @@ with sync_playwright() as p:
     page.goto('http://localhost:5173/')
     page.wait_for_selector('#loader',state='hidden')
     page.add_style_tag(content='body>*:not(canvas,dialog,#loader){opacity:0!important}')
-    for prefix,i in [("oak-",n) for n in (2,3,4)]+[("",n) for n in range(13)]:
-        if i==0:
+    for prefix,i in [("oak-",n) for n in range(13)]+[("",n) for n in range(13)]:
+        if not prefix and i==0:
             page.click('#bare')
         page.click('#switch')
         button=page.locator(f'#gallery button[data-id="{i}"]')

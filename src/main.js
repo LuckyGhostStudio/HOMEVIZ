@@ -238,6 +238,11 @@ const hotspots = rooms.map(({ name, id }) => {
     2: [4.902, 0.095, 5.26],
     3: [5.19, 1.26, 8.26],
     4: [1.3, 1.2, 5.5],
+    5: [11.09, 0.13, 2.31],
+    6: [9.73, 0.13, 2.33],
+    9: [9.74, 0.15, 4.68],
+    10: [6.77, 0.12, 2.47],
+    12: [14.61, 0.12, 1.19],
   }[id]
   return { id, btn, original, design: fitted ? new Vector3(...fitted) : original }
 })
@@ -362,13 +367,7 @@ function openDialog(kind) {
     overview: styled ? '现代原木 · 三维俯瞰' : '毛坯 · 三维俯瞰',
   }[kind]
   if (kind === 'switch') {
-    const thumbnail = (id) =>
-      thumbnails[
-        './assets/rooms/' +
-          (styled && [2, 3, 4].includes(id) ? 'oak-' : '') +
-          id +
-          '.webp'
-      ]
+    const thumbnail = (id) => thumbnails['./assets/rooms/' + (styled ? 'oak-' : '') + id + '.webp']
     panel.innerHTML =
       '<div id="gallery">' +
       rooms
@@ -421,15 +420,15 @@ function openDialog(kind) {
   } else {
     panel.innerHTML = `
       <p>宜昌银河中南里 · 135-1 户型<br>约 135.29 m² 建筑面积 · 四室两厅两卫</p>
-      <h3>现代原木 · 公共区域样板</h3>
-      <p>客餐厅、厨房与大阳台已布置。点顶部方案或按 V 原地切换毛坯与原木。如果当前位置与家具重叠，站位会自动调整。其余空间保留毛坯。家具与灯光为设计示意。</p>
+      <h3>现代原木 · 全屋方案 01</h3>
+      <p>北次卧为双人客房，北次卧 2 为单人房，南次卧为带沙发床的书房。主卧经衣帽区进入主卫。点顶部方案或按 V 原地切换毛坯与原木，遇到家具会自动调整站位。</p>
       <h3>移动与观察</h3>
       <p>电脑上单击画面后，直接移动鼠标转头。用 WASD 或方向键移动，按空格跳跃，按住 Shift 快跑、C 蹲下、鼠标右键放大观察。Esc 释放鼠标。也可以按住鼠标拖动画面环视。</p>
       <p>手机上用左下摇杆走路，同时在右侧滑动转头。轻推慢走，向上推过摇杆外圈快跑，点右下角「跳跃」起跳。可在设置中调整转头灵敏度。</p>
       <p>点选地面标记或房间缩略图跳转。按 M 展开户型图，R 回到客餐厅。设备平台隔着高窗台，请从户型图进入或离开。</p>
       <h3>核对模型</h3>
       <p>${hasTour ? '实景对照时暂时恢复毛坯，固定在相近机位。左右拖动分界线，拖动画面可同步环视。点击房间名旁的箭头逐间对照，点击两个角度名称可对准同一处细节。' : '可从三维俯瞰核对房间布局。'}测距时依次点击两处表面，可查看模型中的三维直线距离。</p>
-      <p><small>户型按实拍左右翻转。净高暂取 2.76 m，墙厚、开口和标高为估算，窗外为示意。北次卧 2 通往设备平台的洞口未见窗框。两卫透光效果为估计。模型仅供空间核对，施工前请实测。</small></p>`
+      <p><small>户型按实拍左右翻转。净高暂取 2.76 m，墙厚、开口和标高为估算，窗外为示意。北次卧 2 朝设备平台的洞口在实拍时未见窗框。该处新窗、两卫完成面、门柜、灯具与设备均为设计示意。模型仅供空间核对，施工前请实测。</small></p>`
   }
   if (!modal.open) modal.showModal()
 }
@@ -477,7 +476,7 @@ const controls = bindControls({
   start: $('#startLook'),
   stop() {
     walker.reset()
-    if (!comparing) pos.level = ground(pos.x, pos.z)
+    if (!comparing) pos.level = ground(pos.x, pos.z, pos.furnished)
     document.body.classList.remove('airborne')
     dirty = true
   },

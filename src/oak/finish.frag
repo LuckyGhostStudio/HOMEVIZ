@@ -72,6 +72,18 @@ void main(){
   }else if(m==10){
     base*=.56+.36*R.y+.23*sin(R.y*12.);
     shine+=.46*pow(max(0.,dot(R,vec3(-.23,.58,.78))),8.)+.086;
+  }else if(m==14){
+    shine+=.06*grazing+.16*pow(max(0.,dot(R,vec3(.3,.91,.28))),14.);
+  }else if(m==16){
+    base=mix(vec3(.41,.46,.46),vec3(.88,.878,.812),smoothstep(-.7,.38,R.y));
+    shine+=.11+.16*grazing;
+  }else if(m==17||m==18){
+    vec2 scale=m==18? vec2(.048,.326):vec2(.612,.611);
+    vec2 q=uv+vec2(.112,.016);
+    base*=1.+.19*(texture2D(skim,q*.47).r-.536)+.116*(texture2D(grit,q).r-.477);
+    base*=1.-(m==18?.23:.119)*max(line(q.x,scale.x,.0011),line(q.y,scale.y,.0011));
+    if(m==18)base*=.87+.14*sin(130.9*q.x);
+    shine+=.062*grazing;
   }else if(m==12){
     gl_FragColor=vec4(base*vec3(1.2,1.11,1.),1.);return;
   }else if(m==13){

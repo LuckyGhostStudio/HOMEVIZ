@@ -24,10 +24,10 @@ def collection(name, parent, hidden=False):
 
 design = collection('11 Modern oak • 现代原木', scene.collection)
 high = collection('12 Oak ceiling', scene.collection, True)
-film = collection('13 Balcony film • 毛坯保护膜', scene.collection, True)
+film = collection('13 Protection film • 毛坯保护膜', scene.collection, True)
 film.hide_render = True
 for ob in list(scene.objects):
-    if ob.name.startswith('Protection /') and ob.data.vertices[0].co.y < -9:
+    if ob.name.startswith('Protection /'):
         for c in list(ob.users_collection):
             c.objects.unlink(ob)
         film.objects.link(ob)
@@ -61,9 +61,16 @@ for name, spec in metadata['finishes'].items():
     nt = mat.node_tree
     shader = nt.nodes.get('Principled BSDF')
     shader.inputs['Base Color'].default_value = mat.diffuse_color
-    shader.inputs['Roughness'].default_value = .19 if tag in (9,10,11) else .63
+    shader.inputs['Roughness'].default_value = .19 if tag in (9,10,11,14) else .63
     if tag==10:
         shader.inputs['Metallic'].default_value = .81
+    if tag==15:
+        glass = nt.nodes.new('ShaderNodeBsdfTransparent')
+        glass.inputs[0].default_value = (.84,.944,.955,1.)
+        nt.links.new(glass.outputs[0],nt.nodes['Material Output'].inputs[0])
+    if tag==16:
+        shader.inputs['Metallic'].default_value = 1.
+        shader.inputs['Roughness'].default_value = .053
     if len(spec)>2:
         shader.inputs['Emission Color'].default_value = (*rgb,1.)
         shader.inputs['Emission Strength'].default_value = spec[2]*1.8
@@ -86,6 +93,11 @@ for name, spec in metadata['finishes'].items():
             nt.links.new(tex.outputs[0],mix.inputs[2])
             nt.links.new(mix.outputs[0],shader.inputs['Base Color'])
 
+# Paint the exposed lintel faces above the finished door casings.
+for ob in bpy.data.collections['03 Beams'].objects:
+    if ob.type == 'MESH' and ob.name.startswith(('cast ', 'wall ')):
+        ob.data.materials[0] = materials['chalk']
+
 for group in metadata['groups']:
     group_collection = collection(group['name'], design)
     for name, start, size, index, length in group['items']:
@@ -93,7 +105,7 @@ for group in metadata['groups']:
         xyz = data[:,[0,2,1]].copy()
         xyz[:,1] *= -1
         center = (xyz.max(axis=0)+xyz.min(axis=0))/2
-        parent = high if xyz[:,2].min()>2.36 else group_collection
+        parent = high if xyz[:,2].min()>2.29 else group_collection
         mesh = bpy.data.meshes.new(name)
         faces = (tris[index:index+length].reshape((-1,3))-start).tolist()
         mesh.from_pydata((xyz-center).tolist(), [], faces)
@@ -117,20 +129,26 @@ for group in metadata['groups']:
                 uv *= {3:.45,4:.76,5:2.18,6:1.34}[tag[0]]
             coords = uv[tris[index:index+length]-start].astype(np.float32)
             mesh.uv_layers.new().data.foreach_set('uv',coords.ravel())
-for label, x, z, angle, pitch in [('Living',8.15,3.51,222,-11), ('Dining',5.047,4.141,228,-10),
-                                  ('Kitchen',1.313,4.093,191,-15), ('Balcony',4.163,8.982,84,-8)]:
+labels = ('Landing','Entry','Living','Balcony','Kitchen','Guest','Single','Platform',
+          'Hall','Study','Bath','Main','Ensuite')
+views = list(zip(labels, metadata['views'], strict=True))
+views.append(('Dining', (5.047,4.141,228,-10,0)))
+for label, (x,z,angle,pitch,level) in views:
     camera = bpy.data.cameras.new('Oak • '+label)
     camera.lens = 16
     camera.clip_start = .025
     ob = bpy.data.objects.new(camera.name,camera)
-    ob.location = (x,-z,1.555 if label=='Balcony' else 1.6)
+    ob.location = (x,-z,1.6+level)
     ob.rotation_euler = (math.pi/2+math.radians(pitch),0,-math.radians(angle))
     bpy.data.collections['08 Cameras'].objects.link(ob)
     if label=='Living':
         scene.camera = ob
 
 for x,z,h,energy in [(3.43,5.33,1.55,36),(5.3,4,2.53,30),(7.56,5.41,2.57,55),
-                     (1.12,5.62,2.39,44),(6.62,6.887,1.24,14)]:
+                     (1.12,5.62,2.39,44),(6.62,6.887,1.24,14),
+                     (4.74,1.8,2.33,24),(6.39,2.07,2.28,34),(10.6,3.641,2.29,27),
+                     (14.02,5.31,2.53,49),(14.68,2.3,2.23,18),(14.64,.78,2.32,34),
+                     (11.44,2.03,2.53,37),(9.03,1.72,2.53,31),(10.48,5.81,2.53,44)]:
     light = bpy.data.lights.new('Oak fill',type='AREA')
     light.energy = energy
     light.color = (1,.816,.624)

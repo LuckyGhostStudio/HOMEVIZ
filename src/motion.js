@@ -8,14 +8,24 @@ const overhead = boxes.filter((b) => b.bounds[1] >= 1.95)
 const drains = pipes.filter((p) => p.top > 0.3)
 const distance = (a, l, r) => Math.max(l - a, 0, a - r)
 
-export function ground(x, z) {
+export function ground(x, z, furnished = false) {
   const tile = slabs.find(({ bounds: [a, , b, A, , B] }) => a <= x && x <= A && b <= z && z <= B)
+  if (furnished && tile?.mat === 'wet') return -0.016
   return tile?.bounds[4] ?? 0
 }
 // Include lintels, soffits and exposed services, even those with no
 // horizontal collision. Check the full player radius before entering a bay.
 export function ceiling(x, z, furnished = false) {
-  let height = furnished && x < 1.9 && z > 3.65 && z < 7.38 ? 2.43 : Infinity
+  let height = Infinity
+  if (furnished) {
+    const id = roomAt(x, z)?.id
+    if (id === 0) height = 2.392
+    if (id === 1) height = 2.4
+    if (id === 4) height = 2.43
+    if (id === 8) height = 2.375
+    if (id === 10 || id === 12) height = 2.395
+    if (id === 11 && z < 3.14) height = 2.34
+  }
   for (const {
     bounds: [a, y, b, A, , B],
   } of overhead) {
@@ -74,7 +84,7 @@ export function spawn(id, furnished = false) {
     z,
     heading: (yaw * Math.PI) / 180,
     pitch: pitch == null ? -0.076 : (pitch * Math.PI) / 180,
-    level: ground(x, z),
+    level: ground(x, z, furnished),
     furnished,
   }
 }
@@ -82,6 +92,8 @@ export function spawn(id, furnished = false) {
 // Most switches preserve the exact camera. If a newly enabled object occupies
 // the player, find the nearest free point without crossing a wall or threshold.
 export function setLayout(pos, furnished) {
+  // Preserve jump height while the finished wet-room floor changes underfoot.
+  pos.level += ground(pos.x, pos.z, furnished) - ground(pos.x, pos.z, pos.furnished)
   pos.furnished = furnished
   if (!furnished || clear(pos.x, pos.z, true)) return false
   const here = roomAt(pos.x, pos.z)
@@ -98,7 +110,7 @@ export function setLayout(pos, furnished) {
           break
         }
       if (accessible) {
-        Object.assign(pos, { x, z, level: ground(x, z) })
+        Object.assign(pos, { x, z, level: ground(x, z, true) })
         return true
       }
     }

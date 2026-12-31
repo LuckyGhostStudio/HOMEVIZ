@@ -41,7 +41,21 @@ const Lamp lamps[]={
   {{3.0,2.47,3.38},.066f},{{3.08,2.47,7.05},.105f},
   {{8.62,2.47,4.72},.088f},{{8.62,2.47,6.68},.094f},
   {{4.76,2.47,3.36},.082f},{{7.58,2.47,3.36},.09f},
-  {{1.05,2.40,4.26},.126f},{{1.05,2.40,5.5},.14f},{{1.05,2.40,6.73},.12f}
+  {{1.05,2.40,4.26},.126f},{{1.05,2.40,5.5},.14f},{{1.05,2.40,6.73},.12f},
+  {{4.75,2.35,1.36},.108f},{{4.75,2.35,2.38},.095f},
+  {{9.49,2.31,3.64},.119f},{{10.59,2.31,3.64},.105f},{{11.72,2.31,3.64},.116f},
+  {{9.032,2.57,1.723},.218f},{{8.913,1.19,2.587},.052f},
+  {{11.36,2.564,2.128},.16f},{{13.155,.98,2.131},.049f},
+  {{12.441,2.56,.514},.08f},{{13.052,2.56,2.124},.076f},
+  {{10.478,2.55,5.806},.22f},{{11.35,2.56,4.88},.109f},{{11.35,2.56,6.716},.07f},
+  {{11.85,1.55,5.666},.044f},{{11.95,2.25,5.5},.022f},
+  {{14.71,2.293,2.19},.122f},{{14.733,2.29,2.88},.093f},
+  {{14.02,2.55,5.31},.243f},{{13.05,2.55,3.72},.108f},{{14.76,2.55,3.72},.113f},
+  {{13.05,2.55,6.966},.078f},{{14.76,2.55,6.966},.067f},
+  {{15.42,1.015,4.24},.059f},{{15.42,1.015,6.775},.059f},
+  {{6.391,2.326,1.24},.14f},{{6.331,2.326,2.413},.173f},
+  {{14.102,2.33,.801},.123f},{{15.249,2.33,.785},.108f},
+  {{5.632,1.643,2.367},.043f},{{15.64,1.611,1.064},.043f}
 };
 float sq(float x){return x*x;}
 V sample(unsigned id,int steps,unsigned pass){
@@ -98,7 +112,11 @@ V sample(unsigned id,int steps,unsigned pass){
   }
   if(p.x<.76f&&p.z>4.53f&&p.z<7.3f&&p.y<1.52f)
     fill+=.37f*expf(-2.4f*sqrtf(sq(p.x-.35f)+sq(p.y-1.5f)));
-  sum=sum+V{1,.754f,.478f}*fill;
+  if(p.x>15.4f&&p.z>3.66f&&p.z<7.)fill+=.21f*expf(-9*abs(p.y-1.22f));
+  if(p.x>13.f&&p.x<13.53f&&p.z<2.41f&&p.z>.29f)fill+=.164f*expf(-9*abs(p.y-1.23f));
+  if(p.x>11.72f&&p.x<12.22f&&p.z>4.91f&&p.z<6.433f&&p.y>1.245f)
+    fill+=.143f*expf(-8*abs(remainderf(p.y-1.57f,.37f)));
+  sum=sum+V{1,.811f,.594f}*fill;
   return sum*(.28f+.72f*open);
 }
 int main(int argc,char**argv){
@@ -106,6 +124,12 @@ int main(int argc,char**argv){
   if(fread(&count,4,1,stdin)!=1||fread(&total,4,1,stdin)!=1||fread(&indices,4,1,stdin)!=1)return 1;
   verts.resize(total);tri.resize(indices);
   if(fread(verts.data(),sizeof(Vertex),total,stdin)!=total||fread(tri.data(),4,indices,stdin)!=indices)return 2;
+  // Glazing is measured and exported, but transmits the incident light.
+  unsigned kept=0;
+  for(unsigned i=0;i<indices;i+=3)if(verts[tri[i]].emission>=0){
+    for(unsigned j=0;j<3;j++)tri[kept++]=tri[i+j];
+  }
+  indices=kept;
   RTCDevice device=rtcNewDevice(nullptr);scene=rtcNewScene(device);
   auto geo=rtcNewGeometry(device,RTC_GEOMETRY_TYPE_TRIANGLE);
   rtcSetSharedGeometryBuffer(geo,RTC_BUFFER_TYPE_VERTEX,0,RTC_FORMAT_FLOAT3,verts.data(),0,sizeof(Vertex),total);

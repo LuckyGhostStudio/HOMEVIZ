@@ -1,3 +1,4 @@
+import { mirrorFor, visibility } from './mirrors.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { oak } from './index.js'
@@ -27,7 +28,7 @@ export async function createInterior(loader, shared) {
   const samples = context.getImageData(0, 0, decoder.width, decoder.height).data
   radiance.dispose()
   const width = 1024,
-    height = 512
+    height = 1024
   const pixels = new Uint8Array(width * height * 4)
   const baked = new T.DataTexture(pixels, width, height)
   baked.minFilter = baked.magFilter = T.LinearFilter
@@ -86,27 +87,48 @@ export async function createInterior(loader, shared) {
   })
   let offset = 0
   const group = new T.Group()
+  const mirrors = []
+  const glass = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    forceSinglePass: true,
+    vertexShader: `varying vec3 axis,world;
+      void main(){axis=normal;world=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec3 axis,world;
+      void main(){
+        vec3 eye=normalize(cameraPosition-world);
+        float fresnel=pow(1.-abs(dot(eye,axis)),3.);
+        gl_FragColor=vec4(vec3(.606,.815,.843)+.145*eye.y,.113+.44*fresnel);
+      }`,
+  })
   // Draw the finishes first so depth testing rejects the hidden shell.
   group.renderOrder = -1
   for (const { pieces, name } of oak()) {
-    const geometry = mergeGeometries(
-      pieces.map(({ material: m, g }) => {
-        const size = g.attributes.position.count
-        const target = g.userData.panel ? flat(g) : g
-        if (target === g) {
-          const light = new Float32Array(3 * size)
-          for (let i = 0; i < size; i++)
-            for (let c = 0; c < 3; c++) light[3 * i + c] = samples[4 * (offset + i) + c] / 145
-          g.setAttribute('sampleData', new T.BufferAttribute(light, 3))
-        }
-        offset += size
-        const c = [...swatch(m), finishes[m][1] || 0]
-        const paint = new Uint8Array(4 * target.attributes.position.count)
-        for (let i = 0; i < paint.length; i += 4) paint.set(c, i)
-        target.setAttribute('finish', new T.BufferAttribute(paint, 4))
-        return target
-      }),
-    )
+    const opaque = []
+    for (const { material: m, g } of pieces) {
+      if (m === 'splash') {
+        group.add(new T.Mesh(g, glass))
+        offset += g.attributes.position.count
+        continue
+      }
+      if (m === 'mirror') mirrors.push(mirrorFor(g))
+      const size = g.attributes.position.count
+      const target = g.userData.panel ? flat(g) : g
+      if (target === g) {
+        const light = new Float32Array(3 * size)
+        for (let i = 0; i < size; i++)
+          for (let c = 0; c < 3; c++) light[3 * i + c] = samples[4 * (offset + i) + c] / 145
+        g.setAttribute('sampleData', new T.BufferAttribute(light, 3))
+      }
+      offset += size
+      const c = [...swatch(m), finishes[m][1] || 0]
+      const paint = new Uint8Array(4 * target.attributes.position.count)
+      for (let i = 0; i < paint.length; i += 4) paint.set(c, i)
+      target.setAttribute('finish', new T.BufferAttribute(paint, 4))
+      opaque.push(target)
+    }
+    const geometry = mergeGeometries(opaque)
     const mesh = new T.Mesh(geometry, material)
     mesh.name = name
     mesh.geometry.computeBoundingBox()
@@ -114,5 +136,7 @@ export async function createInterior(loader, shared) {
   }
   if (Math.ceil(offset / 1024) !== radiance.image.height)
     throw Error('Rebuild the interior lighting using tools/oak.sh')
+  group.add(...mirrors)
+  group.userData.prepare = visibility(group, mirrors)
   return group
 }

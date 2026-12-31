@@ -1,6 +1,18 @@
 // sRGB swatches, shader finish and luminous intensity for the light transport pass.
 export const finishes = {
   chalk: ['f6f1e6', 1],
+  sage: ['a1aa8a', 5],
+  mist: ['94a9aa', 5],
+  pine: ['335853', 5],
+  blue: ['4e6476', 5],
+  pearl: ['f5f3ed', 14],
+  ceramic: ['fffdf6', 14],
+  splash: ['bbdfdd', 15],
+  mirror: ['cedbd9', 16],
+  bathTile: ['e7e2d7', 17],
+  slate: ['a4a39a', 17],
+  kitkat: ['80958a', 18],
+  mat: ['dac6ac', 5],
   sand: ['d7c5ad', 1],
   stone: ['e7decd', 2],
   terrazzo: ['d1c9bb', 2],

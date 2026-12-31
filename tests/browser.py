@@ -30,7 +30,8 @@ def open_offline(page):
 
 def visit(browser, width, height, mobile=False):
     page = browser.new_page(viewport={'width': width, 'height': height},
-                            has_touch=mobile, is_mobile=mobile)
+                            has_touch=mobile, is_mobile=mobile,
+                            device_scale_factor=float(os.environ.get('HOMEVIZ_PIXEL_RATIO','1')))
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text[:500]) if m.type == 'error' else None)
     page.set_default_timeout(int(os.environ.get('HOMEVIZ_TIMEOUT_MS', '15000')))
@@ -196,6 +197,20 @@ with sync_playwright() as p:
     page.wait_for_function("document.querySelector('.plate')?.naturalWidth>0")
     page.click('#showPlan')
     page.locator('g[data-id="11"]').click()
+    page.wait_for_function("document.querySelector('#current').innerText=='主卧'")
+    page.click('#switch')
+    page.wait_for_function("Array.from(document.querySelectorAll('#gallery img')).filter(i=>i.naturalWidth).length === 13")
+    page.locator('#gallery [data-id="12"]').click()
+    page.wait_for_function("document.querySelector('#current').innerText=='主卫'")
+    frames()
+    original = marker()
+    page.click('#bare')
+    frames()
+    page.click('#oak')
+    frames()
+    assert original == marker()
+    page.click('#switch')
+    page.locator('#gallery [data-id="11"]').click()
     page.wait_for_function("document.querySelector('#current').innerText=='主卧'")
     page.click('#settings')
     page.fill('#eye', '1.35')

@@ -34,14 +34,16 @@ export function plan(id, full = false, furnished = false) {
     [14.13, 5.28],
     [14.73, 0.73],
   ]
+  let names = ''
   const inner = rooms
     .map((r) => {
       let [x, z] = labels[r.id]
       const angle = [1, 4].includes(r.id) ? 90 : 0
       const attr = full ? `data-id="${r.id}" tabindex="0" role="button" aria-label="${r.name}"` : ''
+      if (full)
+        names += `<text transform="translate(${x} ${z}) rotate(${angle})" text-anchor="middle" dominant-baseline="central" fill="white" stroke="#2d241aaa" stroke-width=".068" paint-order="stroke" font-size="${r.id === 7 ? 0.32 : 0.385}">${r.name}</text>`
       return `<g ${attr} class="room ${r.id === id ? 'selected' : ''}">
       ${rect(r.bounds)}${r.id === 11 ? rect(mainPassage) : ''}
-      ${full ? `<text transform="translate(${x} ${z}) rotate(${angle})" text-anchor="middle" dominant-baseline="central" fill="white" font-size="${r.id === 7 ? 0.32 : 0.385}">${r.name}</text>` : ''}
     </g>`
     })
     .join('')
@@ -65,10 +67,11 @@ export function plan(id, full = false, furnished = false) {
       <g fill="#faf8f5">${walls.map(({ bounds: [x, , z, X, , Z] }) => rect([x, z, X, Z])).join('')}</g>
       <path d="M1.5 -1.89H5.3V.69M7.5 -.78h3 M0 9.62H9" fill="none" stroke="#fff" stroke-width=".105"/>
       <path d="${windows}" stroke="#b9d7e4" stroke-width=".13"/>
-      <path d="M${bareOpening[0]} ${platformZ}H${bareOpening[1]}" stroke="#fff" stroke-dasharray=".1 .07" stroke-width=".07"/>
+      <path d="M${bareOpening[0]} ${platformZ}H${bareOpening[1]}" ${furnished ? 'stroke="#b9d7e4" stroke-width=".13"' : 'stroke="#fff" stroke-dasharray=".1 .07" stroke-width=".07"'}/>
       <path d="M9 7.4h6.9M10.54 0H15.9" stroke="#fff9" stroke-width=".054"/>
       ${dimensions}
       ${furnished ? '<g fill="#ffdbad44" stroke="#ffe5beac" stroke-width=".038">' + furniture.map((r) => rect(r, 'rx=".063"')).join('') + '</g>' : ''}
+      ${names}
       <g class="locator">
         <path d="M0 0l-1.55 -2.3Q0 -3.4 1.55 -2.3Z" fill="#ff914c" opacity=".47"/>
         <circle r=".415" fill="#ff8640" stroke="#fff" stroke-width=".155"/>

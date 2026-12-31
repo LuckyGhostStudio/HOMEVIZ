@@ -38,6 +38,7 @@ function buildShell(glazing) {
     normals = [],
     uv = [],
     kinds = [],
+    beams = [],
     indices = []
   for (const f of faces) {
     if ((f.mat === 'glass') !== glazing) continue
@@ -57,6 +58,7 @@ function buildShell(glazing) {
       normals.push(...n)
       uv.push((f.x + f.w * right) / width, 1 - (f.y + f.h * up) / height)
       kinds.push(types.indexOf(f.mat))
+      beams.push(bounds[1] > 1.99 && (f.mat === 'cast' || f.mat === 'wall') ? 1 : 0)
     }
     const tris = sign > 0 ? [0, 1, 2, 2, 3, 0] : [2, 1, 0, 0, 3, 2]
     indices.push(...tris.map((i) => offset + i))
@@ -67,27 +69,26 @@ function buildShell(glazing) {
     ['normal', normals, 3],
     ['uv', uv, 2],
     ['kind', kinds, 1],
+    ['beam', beams, 1],
   ]) {
     g.setAttribute(name, new T.Float32BufferAttribute(values, size))
   }
   g.setIndex(indices)
   return g
 }
-function protectionFilm(brightness, balcony) {
-  const parts = wraps
-    .filter((w) => w.z > 9.4 === balcony)
-    .map((strip) => {
-      const { points, uv, triangles } = filmMesh(strip)
-      const roll = []
-      const kind = strip.style === 'cap' ? 2 : strip.style === 'post' ? 1 : 0
-      for (let i = 0; i < uv.length; i += 2) roll.push(strip.seed, kind)
-      const g = new T.BufferGeometry()
-      g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
-      g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-      g.setAttribute('roll', new T.Float32BufferAttribute(roll, 2))
-      g.setIndex(triangles)
-      return g
-    })
+function protectionFilm(brightness) {
+  const parts = wraps.map((strip) => {
+    const { points, uv, triangles } = filmMesh(strip)
+    const roll = []
+    const kind = strip.style === 'cap' ? 2 : strip.style === 'post' ? 1 : 0
+    for (let i = 0; i < uv.length; i += 2) roll.push(strip.seed, kind)
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+    g.setAttribute('roll', new T.Float32BufferAttribute(roll, 2))
+    g.setIndex(triangles)
+    return g
+  })
   const material = new T.ShaderMaterial({
     uniforms: { brightness },
     vertexShader: filmVertex,
@@ -111,6 +112,7 @@ function plumbing() {
           1,
         ),
       )
+      g.setAttribute('beam', new T.BufferAttribute(new Uint8Array(g.attributes.position.count), 1))
       parts.push(g)
     }
     cylinder(p.r, p.base, p.top)
@@ -140,7 +142,7 @@ export async function createView(canvas) {
   }
   atlas.minFilter = T.LinearFilter
   atlas.generateMipmaps = false
-  const uniforms = { atlas, grit, formwork, dust, skim, sky, brightness: 1 }
+  const uniforms = { atlas, grit, formwork, dust, skim, sky, brightness: 1, finished: false }
   for (const name in uniforms) uniforms[name] = { value: uniforms[name] }
   const opaque = new T.ShaderMaterial({ uniforms, vertexShader, fragmentShader })
   const glass = new T.ShaderMaterial({
@@ -152,15 +154,16 @@ export async function createView(canvas) {
   })
   const shell = new T.Mesh(buildShell(false), opaque)
   scene.add(shell, new T.Mesh(plumbing(), opaque), new T.Mesh(buildShell(true), glass))
-  const balconyFilm = protectionFilm(uniforms.brightness, true)
+  const film = protectionFilm(uniforms.brightness)
   const interior = await createInterior(loader, uniforms)
-  scene.add(protectionFilm(uniforms.brightness, false), balconyFilm, interior)
+  scene.add(film, interior)
   const targets = [shell, scene.children[1]]
   function furnish(enabled) {
+    uniforms.finished.value = enabled
     interior.visible = enabled
-    balconyFilm.visible = !enabled
+    film.visible = !enabled
     targets.length = 2
-    if (enabled) targets.push(...interior.children)
+    if (enabled) targets.push(...interior.children.filter((mesh) => !mesh.isReflector))
   }
   furnish(false)
   const skybox = new T.Mesh(
@@ -216,6 +219,7 @@ export async function createView(canvas) {
     camera.rotation.set(pos.pitch, -pos.heading, 0, 'YXZ')
     camera.position.set(pos.x, pos.level + eye, pos.z)
     skybox.position.copy(camera.position)
+    interior.userData.prepare(camera)
     renderer.render(scene, camera)
     if (split > 0) {
       renderer.setScissorTest(true)
