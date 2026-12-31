@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { filmMesh } from '../src/guard.js'
 import { boxes, slabs, wraps } from '../src/house.js'
 import { clear, move, spawn, ground } from '../src/motion.js'
-import { rooms, roomAt, surveys } from '../src/places.js'
+import { bays, bareOpening, platformZ } from '../src/windows.js'
+import { rooms, roomAt, surveys, inspections } from '../src/places.js'
 import { width, height } from '../src/atlas.js'
 import { readFileSync } from 'node:fs'
 
@@ -93,5 +94,56 @@ test('balcony has individual pickets, gaps between wraps and no continuous glazi
     assert.equal(points.length / 3, uv.length / 2)
     assert.ok(points.every(Number.isFinite) && uv.every(Number.isFinite))
     assert.ok(triangles.every((i) => Number.isInteger(i) && i >= 0 && i < points.length / 3))
+  }
+})
+
+test('the 13 paired comparison angles are well formed', () => {
+  assert.equal(inspections.length, rooms.length)
+  for (const [id, views] of inspections.entries()) {
+    assert.equal(views.length, 2)
+    assert.notEqual(views[0].label, views[1].label)
+    for (const { yaw, pitch } of views) {
+      assert.ok(Number.isFinite(yaw) && Math.abs(pitch) < 90, id)
+    }
+  }
+})
+
+test('window profiles follow the photos, and the platform reveal is unglazed on both sides', () => {
+  for (const { left, right, north, bath } of bays) {
+    const z = north ? -0.8 : 8.2
+    const panes = boxes.filter(
+      (b) =>
+        b.mat === (bath ? 'frost' : 'glass') &&
+        b.bounds[0] > left &&
+        b.bounds[3] < right &&
+        Math.abs(b.bounds[2] - z) < 0.04,
+    )
+    assert.equal(panes.length, bath ? 2 : 5)
+    assert.equal(panes.filter((b) => b.bounds[4] - b.bounds[1] > 1.5).length, bath ? 0 : 1)
+  }
+  const [a, b, lo, hi] = bareOpening
+  const blocked = boxes.filter(
+    ({ bounds: [x, y, z, X, Y, Z] }) =>
+      x < b && X > a && z < platformZ + 0.15 && Z > platformZ - 0.15 && y < hi && Y > lo,
+  )
+  assert.deepEqual(blocked, [])
+  for (const id of [6, 7]) {
+    const pos = spawn(id)
+    move(pos, 8.86 - pos.x, 0)
+    move(pos, 0, id === 6 ? -3 : 3)
+    assert.equal(roomAt(pos.x, pos.z).id, id)
+  }
+})
+
+test('the passage camera looks through the north bedroom door towards its window', () => {
+  const [x, z, h] = surveys[8]
+  for (const t of [0.1, 0.13, 0.16, 0.19, 0.22]) {
+    const X = x + (12.04 - x) * t,
+      Z = z + (-0.8 - z) * t
+    assert.ok(
+      !boxes.some(
+        ({ bounds: [a, y, b, A, Y, B] }) => X >= a && X <= A && Z >= b && Z <= B && h >= y && h <= Y,
+      ),
+    )
   }
 })

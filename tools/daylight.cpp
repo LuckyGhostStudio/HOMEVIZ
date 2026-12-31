@@ -111,7 +111,7 @@ V light(V p,int f,int steps,unsigned key,bool fine){
     Hit h=ray(p,d);
     if(h.face<0) {
       float sky=clamp(.72f+1.15f*d[1],.28f,1.7f);
-      sum=sum+V{.91f,.977f,1.08f}*sky;
+      sum=sum+V{1.05f,1.124f,1.215f}*sky;
     } else {
       sum=sum+indirect(h.face,p+d*h.t);
       ao+=.21f/(.21f+h.t);
@@ -119,17 +119,17 @@ V light(V p,int f,int steps,unsigned key,bool fine){
   }
   sum=sum*(1.f/steps);
   float open=1-ao/steps;
-  sum=sum+V{.038f,.037f,.036f}*(.2f+.8f*open);
+  sum=sum+V{.032f,.032f,.031f}*(.2f+.8f*open);
   float cosSun=sun[axis]*sign;
   if(cosSun>0){
     int samples=fine?14:4;
     float direct=0;
     for(int j=0;j<samples;j++){
-      float a=phi+2.399963f*j,r=.023f*sqrtf((j+.5f)/samples);
+      float a=phi+2.399963f*j,r=.095f*sqrtf((j+.5f)/samples);
       auto hit=ray(p,sun+V{r*cosf(a),r*sinf(a),0});
       if(hit.face<0)direct++;
     }
-    sum=sum+V{1.22f,1.046f,.806f}*(cosSun*direct/samples);
+    sum=sum+V{.285f,.266f,.231f}*(cosSun*direct/samples);
   }
   return sum*(.43f+.57f*open);
 }

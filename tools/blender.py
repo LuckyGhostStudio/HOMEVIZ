@@ -34,7 +34,8 @@ def assign(obj, group, name):
 
 colors = {'glass':(.71,.82,.9),'frost':(.9,.92,1),'ceil':(.43,.418,.395),
           'frame':(.025,.032,.040),'metal':(.085,.09,.11),'rail':(.022,.03,.044),
-          'bolt':(.13,.14,.15),'wrap_cap':(.007,.135,.28),'wrap_post':(.012,.19,.32),
+          'bolt':(.13,.14,.15),'trim':(.73,.71,.66),'gasket':(.008,.009,.011),
+          'valve':(.36,.045,.02),'wrap_cap':(.007,.135,.28),'wrap_post':(.012,.19,.32),
           'wrap_panel':(.004,.28,.61),
           'utility':(.04,.23,.46),'cover':(.18,.4,.35),'pvc':(.64,.62,.57),
           'wet':(.15,.137,.12),'floor':(.407,.376,.32),'cast':(.39,.39,.38),
@@ -56,7 +57,11 @@ def material(tag):
     shader = nt.nodes.get('Principled BSDF')
     shader.inputs['Base Color'].default_value = mat.diffuse_color
     shader.inputs['Roughness'].default_value = .8
-    if tag in ('glass','frost'):
+    if tag == 'frost':
+        shader.inputs['Roughness'].default_value = .56
+        shader.inputs['Transmission Weight'].default_value = .72
+        shader.inputs['IOR'].default_value = 1.44
+    if tag == 'glass':
         mat.diffuse_color[3] = .16
         glass = add('ShaderNodeBsdfTransparent')
         glass.inputs[0].default_value = (.957,.977,.998,1)
@@ -136,11 +141,11 @@ for i,b in enumerate(data['boxes']):
         group=2
     elif y>1.99 and tag in ('cast','wall'):
         group=3
-    elif tag in ('rail','bolt') or (tag=='glass' and (z<-.74 or (5.16<x<5.39 and z<.59))):
+    elif tag in ('rail','bolt') or (tag=='glass' and (z<-1 or (5.16<x<5.39 and z<.59) or x<.2)):
         group=5
-    elif tag in ('frame','glass','frost'):
+    elif tag in ('frame','glass','frost','gasket','trim'):
         group=4
-    elif tag in ('metal','utility','pvc'):
+    elif tag in ('metal','utility','pvc','valve'):
         group=6
     elif tag=='outside':
         group=10
@@ -175,12 +180,12 @@ for p in data['pipes']:
 
 for i,c in enumerate(data['cameras']):
     bpy.ops.object.camera_add(location=(c['x'],-c['z'],c['height']),
-                              rotation=(math.pi/2,0,-math.radians(c['yaw'])))
-    cam=assign(bpy.context.object,8,f"{i:02d} {c['name']}")
+                              rotation=(math.pi/2+math.radians(c['pitch']),0,-math.radians(c['yaw'])))
+    cam=assign(bpy.context.object,8,f"{c['id']:02d} {c['name']}")
     cam.data.lens=16
     cam.data.clip_start=.025
     cam.data.display_size=.2
-    if i==2:
+    if i==4:
         scene.camera=cam
 
 world=bpy.data.worlds.new('Daylight')
@@ -195,8 +200,8 @@ background.inputs['Strength'].default_value=2.5
 bpy.ops.object.light_add(type='SUN', location=(0,0,6))
 sun=assign(bpy.context.object,9,'Sunlight')
 sun.rotation_euler=Vector((.36,.847,-.39)).to_track_quat('-Z','Y').to_euler()
-sun.data.energy=3.0
-sun.data.angle=.045
+sun.data.energy=0.85
+sun.data.angle=.19
 
 for i in (7,8,9,10):
     groups[i].hide_viewport=True

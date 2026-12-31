@@ -71,6 +71,13 @@
       </div>
       <div id="touchHelp" class="glass">左手摇杆移动 · 右手滑动转头</div>
       <div id="notice" class="glass" role="status" hidden></div>
+      <div id="inspection" class="glass" hidden role="group" aria-label="实景对照机位">
+        <button id="prevRoom" aria-label="上一个房间"><i data-lucide="chevron-left"></i></button>
+        <strong id="stationName" aria-live="polite"></strong>
+        <button id="angleA" aria-pressed="true"></button>
+        <button id="angleB" aria-pressed="false"></button>
+        <button id="nextRoom" aria-label="下一个房间"><i data-lucide="chevron-right"></i></button>
+      </div>
       <div id="toolbar" class="glass">
         <button id="switch" title="切换房间"><i data-lucide="layout-grid"></i>切换房间</button>
         <button id="plan" title="户型图 (M)"><i data-lucide="map"></i>户型图</button>

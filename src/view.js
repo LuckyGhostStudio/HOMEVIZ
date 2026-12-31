@@ -17,7 +17,21 @@ import vertexShader from './surface.vert?raw'
 import fragmentShader from './surface.frag?raw'
 import skyShader from './sky.frag?raw'
 
-const types = [...baked, 'frame', 'metal', 'pvc', 'utility', 'rail', 'frost', 'glass', 'outside', 'bolt']
+const types = [
+  ...baked,
+  'frame',
+  'metal',
+  'pvc',
+  'utility',
+  'rail',
+  'frost',
+  'glass',
+  'outside',
+  'bolt',
+  'trim',
+  'gasket',
+  'valve',
+]
 function buildShell(glazing) {
   const points = [],
     normals = [],

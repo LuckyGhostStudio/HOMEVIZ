@@ -209,6 +209,17 @@ with sync_playwright() as p:
         page.locator('#gallery [data-id="7"]').click()
         page.wait_for_selector('#split')
         assert page.inner_text('#current') == '设备平台'
+        page.click('#angleB')
+        frames()
+        assert page.locator('#angleB').get_attribute('aria-pressed')=='true'
+        assert abs(page.locator('#divider').bounding_box()['x']-640)<2
+        page.click('#nextRoom')
+        page.wait_for_selector('#inspection')
+        assert page.inner_text('#stationName') == '过道'
+        assert page.locator('#angleA').get_attribute('aria-pressed')=='true'
+        page.click('#prevRoom')
+        page.wait_for_selector('#inspection')
+        assert page.inner_text('#stationName') == '设备平台'
         page.click('#compare')
         page.wait_for_function("document.querySelector('#current').innerText=='主卧'")
     page.click('#reset')
@@ -243,6 +254,16 @@ with sync_playwright() as p:
     assert page.locator('#gallery button').count() == 13
     page.locator('#gallery [data-id="6"]').tap()
     page.wait_for_function("document.querySelector('#current').innerText=='北次卧 2'")
+    if page.evaluate('!!window.HOMEVIZ_TOUR'):
+        page.tap('#compare')
+        page.wait_for_selector('#inspection')
+        assert not page.is_visible('#jump')
+        page.tap('#angleB')
+        page.tap('#nextRoom')
+        page.wait_for_selector('#inspection')
+        assert page.inner_text('#stationName') == '设备平台'
+        page.tap('#compare')
+        assert page.is_visible('#jump')
     check_thumbs(390, 844)
     check_thumbs(844, 390)
     page.tap('#measure')

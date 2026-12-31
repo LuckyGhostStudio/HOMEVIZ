@@ -1,4 +1,4 @@
-import { rooms, surveys } from '../src/places.js'
+import { rooms, surveys, inspections } from '../src/places.js'
 import { filmMesh } from '../src/guard.js'
 import { ground } from '../src/motion.js'
 import { boxes, pipes, wraps } from '../src/house.js'
@@ -11,9 +11,17 @@ writeFileSync(
     boxes,
     pipes,
     wraps: wraps.map((w) => ({ style: w.style, seed: w.seed, ...filmMesh(w) })),
-    cameras: rooms.map(({ id, name }) => {
-      const [x, z, y, , yaw] = surveys[id]
-      return { name, x, z, height: y + ground(x, z), yaw }
+    cameras: rooms.flatMap(({ id, name }) => {
+      const [x, z, y] = surveys[id]
+      return inspections[id].map(({ label, yaw, pitch }) => ({
+        id,
+        name: name + ' / ' + label,
+        x,
+        z,
+        height: y + ground(x, z),
+        yaw,
+        pitch,
+      }))
     }),
   }),
 )
@@ -26,6 +34,9 @@ const albedo = {
   utility: 0.25,
   rail: 0.12,
   bolt: 0.22,
+  gasket: 0.05,
+  trim: 0.65,
+  valve: 0.18,
   floor: 0.44,
   wet: 0.29,
   rough: 0.4,

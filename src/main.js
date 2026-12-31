@@ -28,7 +28,7 @@ import plate from './assets/cutaway.webp'
 import { plan } from './map.js'
 import { spawn, ground } from './motion.js'
 import { createWalker } from './walk.js'
-import { rooms, roomAt, surveys } from './places.js'
+import { rooms, roomAt, surveys, inspections } from './places.js'
 
 const $ = (s) => document.querySelector(s)
 const icons = () =>
@@ -140,11 +140,10 @@ function goToRoom(id) {
 }
 function banner() {
   $('#hints').hidden = measuring || comparing
-  $('#notice').hidden = !measuring && !comparing
+  $('#inspection').hidden = !comparing || !photoReady
+  $('#notice').hidden = !measuring && (!comparing || photoReady)
   $('#notice').textContent = comparing
-    ? photoReady
-      ? '拖动分界线对照 · 拖动画面环视'
-      : '正在载入实景…'
+    ? '正在载入实景…'
     : ['点选墙面或地面，设置测量起点', '请选择测量终点', '模型直线距离 · 再次点选重新测量'][
         points.length
       ]
@@ -238,10 +237,29 @@ function showHotspots() {
   }
 }
 let before
+function setAngle(index) {
+  const views = inspections[station]
+  const { yaw, pitch } = views[index]
+  pos.heading = yaw * deg
+  pos.pitch = pitch * deg
+  split = 0.5
+  $('#divider').style.left = '50%'
+  $('#stationName').textContent = rooms[station].name
+  for (const [i, btn] of [$('#angleA'), $('#angleB')].entries()) {
+    btn.textContent = views[i].label
+    btn.setAttribute('aria-pressed', String(index === i))
+  }
+  dirty = true
+}
+$('#prevRoom').onclick = () => openStation((station + rooms.length - 1) % rooms.length)
+$('#nextRoom').onclick = () => openStation((station + 1) % rooms.length)
+$('#angleA').onclick = () => setAngle(0)
+$('#angleB').onclick = () => setAngle(1)
 async function openStation(id) {
   station = id
-  const [x, z, , front, yaw] = surveys[id]
-  Object.assign(pos, { x, z, level: ground(x, z), heading: yaw * deg, pitch: 0 })
+  const [x, z, , front] = surveys[id]
+  Object.assign(pos, { x, z, level: ground(x, z) })
+  setAngle(0)
   photoReady = false
   $('#split').hidden = true
   dirty = true
@@ -368,8 +386,8 @@ function openDialog(kind) {
       <p>手机上用左下摇杆走路，同时在右侧滑动转头。轻推慢走，向上推过摇杆外圈快跑，点右下角「跳跃」起跳。可在设置中调整转头灵敏度。</p>
       <p>点选地面标记或房间缩略图跳转。按 M 展开户型图，R 回到客餐厅。设备平台隔着高窗台，请从户型图进入或离开。</p>
       <h3>核对模型</h3>
-      <p>${hasTour ? '实景对照固定在相近机位。左右拖动分界线，拖动画面可同步环视，切换房间可更换机位。' : '可从三维俯瞰核对房间布局。'}测距时依次点击两个建筑表面，可查看模型中的三维直线距离。</p>
-      <p><small>户型按实拍左右翻转。净高暂取 2.76 m，墙厚、开口和标高为估算，窗外为示意。模型仅供空间核对，施工前请实测。</small></p>`
+      <p>${hasTour ? '实景对照固定在相近机位。左右拖动分界线，拖动画面可同步环视。点击房间名旁的箭头逐间对照，点击两个角度名称可对准同一处细节。' : '可从三维俯瞰核对房间布局。'}测距时依次点击两个建筑表面，可查看模型中的三维直线距离。</p>
+      <p><small>户型按实拍左右翻转。净高暂取 2.76 m，墙厚、开口和标高为估算，窗外为示意。北次卧 2 通往设备平台的洞口未见窗框。两卫透光效果为估计。模型仅供空间核对，施工前请实测。</small></p>`
   }
   if (!modal.open) modal.showModal()
 }

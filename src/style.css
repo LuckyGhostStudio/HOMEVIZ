@@ -1036,3 +1036,44 @@ input[type='checkbox'] {
     left: max(12px, env(safe-area-inset-left));
   }
 }
+#inspection {
+  display: flex;
+  pointer-events: auto;
+  align-items: center;
+  padding: 4px;
+  gap: 2px;
+  border-radius: 28px;
+  font-size: 13px;
+  background-color: #14181acc;
+  white-space: nowrap;
+}
+#inspection strong {
+  margin: 0 8px 0 2px;
+}
+#inspection button {
+  min-width: 38px;
+  height: 38px;
+  padding: 0 9px;
+  border-radius: 22px;
+}
+#inspection button[aria-pressed='true'] {
+  background: #ffffff25;
+  color: #ffbf95;
+}
+@media (max-width: 410px) {
+  #inspection {
+    font-size: 12px;
+  }
+  #inspection button {
+    padding: 0 6px;
+    min-width: 34px;
+  }
+}
+@media (max-height: 510px) {
+  .comparing #lower {
+    gap: 5px;
+  }
+  #inspection button {
+    height: 34px;
+  }
+}
