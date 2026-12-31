@@ -25,8 +25,9 @@ import {
 import { bindControls } from './controls.js'
 import { createView } from './view.js'
 import plate from './assets/cutaway.webp'
+import oakPlate from './assets/oak-cutaway.webp'
 import { plan } from './map.js'
-import { spawn, ground } from './motion.js'
+import { spawn, ground, setLayout } from './motion.js'
 import { createWalker } from './walk.js'
 import { rooms, roomAt, surveys, inspections } from './places.js'
 
@@ -74,7 +75,8 @@ try {
   loader.querySelector('p').textContent = '无法载入场景，请使用支持 WebGL 2 的浏览器并开启硬件加速'
   throw e
 }
-const pos = spawn(2)
+const pos = spawn(2, true)
+view.furnish(true)
 const walker = createWalker()
 const defaults = {
   eye: 1.6,
@@ -106,6 +108,7 @@ function rememberControls() {
 }
 let dirty = true,
   current = -1,
+  mapFurnished = false,
   measuring = false,
   comparing = false,
   split = 0.5,
@@ -115,12 +118,32 @@ const points = []
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const deg = Math.PI / 180
 
+let relocateTimer
+function applyLayout(on) {
+  if (comparing || on === pos.furnished) return
+  points.length = 0
+  const moved = setLayout(pos, on)
+  if (moved) controls.clearInput()
+  view.furnish(on)
+  $('#bare').setAttribute('aria-pressed', String(!on))
+  $('#oak').setAttribute('aria-pressed', String(on))
+  clearTimeout(relocateTimer)
+  $('#relocate').hidden = !moved
+  if (moved) relocateTimer = setTimeout(() => ($('#relocate').hidden = true), 1800)
+  banner()
+  dirty = true
+}
+$('#bare').onclick = () => applyLayout(false)
+$('#oak').onclick = () => applyLayout(true)
+
 function updateMap() {
   const id = comparing ? station : roomAt(pos.x, pos.z).id
-  if (id !== current) {
+  const furnished = pos.furnished && !comparing
+  if (id !== current || mapFurnished !== furnished) {
+    mapFurnished = furnished
     current = id
     $('#current').textContent = rooms[id].name
-    $('#map').innerHTML = plan(id)
+    $('#map').innerHTML = plan(id, false, furnished)
   }
   for (const el of document.querySelectorAll('.locator')) {
     el.setAttribute('transform', `translate(${pos.x} ${pos.z}) rotate(${pos.heading / deg})`)
@@ -133,7 +156,7 @@ function goToRoom(id) {
     return
   }
   controls.clearInput()
-  Object.assign(pos, spawn(id))
+  Object.assign(pos, spawn(id, pos.furnished))
   points.length = 0
   banner()
   dirty = true
@@ -144,7 +167,7 @@ function banner() {
   $('#notice').hidden = !measuring && (!comparing || photoReady)
   $('#notice').textContent = comparing
     ? '正在载入实景…'
-    : ['点选墙面或地面，设置测量起点', '请选择测量终点', '模型直线距离 · 再次点选重新测量'][
+    : ['点选物体表面，设置测量起点', '请选择测量终点', '模型直线距离 · 再次点选重新测量'][
         points.length
       ]
 }
@@ -187,7 +210,7 @@ function drawMeasure() {
   }
 }
 
-// Keep a hotspot on the floor of the destination, hidden through solid walls.
+// Place the balcony and kitchen markers above the new seats. Occlude them with the active geometry.
 const locations = [
   [3.72, -0.68],
   [4.65, 2.48],
@@ -210,23 +233,30 @@ const hotspots = rooms.map(({ name, id }) => {
   btn.onclick = () => goToRoom(id)
   $('#hotspots').append(btn)
   const [x, z] = locations[id]
-  return { id, btn, point: new Vector3(x, ground(x, z) + 0.095, z) }
+  const original = new Vector3(x, ground(x, z) + 0.095, z)
+  const fitted = {
+    2: [4.902, 0.095, 5.26],
+    3: [5.19, 1.26, 8.26],
+    4: [1.3, 1.2, 5.5],
+  }[id]
+  return { id, btn, original, design: fitted ? new Vector3(...fitted) : original }
 })
 icons()
 const ray = new Raycaster()
 function showHotspots() {
   if (document.pointerLockElement === canvas) return
   const seen = []
-  for (const { id, btn, point } of hotspots) {
+  for (const { id, btn, original, design } of hotspots) {
     btn.hidden = true
     if (!options.pins || comparing || measuring || current === id) continue
+    const point = pos.furnished ? design : original
     const p = point.clone().project(view.camera)
     if (Math.abs(p.x) > 0.89 || p.y < -0.53 || p.y > 0.56 || p.z >= 1 || p.z <= 0) continue
     const delta = point.clone().sub(view.camera.position)
     ray.far = delta.length() - 0.015
     if (ray.far > 8.4) continue
     ray.set(view.camera.position, delta.normalize())
-    if (ray.intersectObjects(view.scene.children.slice(0, 2)).length) continue
+    if (ray.intersectObjects(view.targets, false).length) continue
     const x = ((1 + p.x) * innerWidth) / 2,
       y = ((1 - p.y) * innerHeight) / 2
     if (seen.some(([a, b]) => Math.abs(x - a) < 105 && Math.abs(y - b) < 66)) continue
@@ -282,6 +312,8 @@ function toggleCompare(on) {
   }
   controls.release()
   comparing = on
+  view.furnish(!on && pos.furnished)
+  $('#themes').hidden = on
   setMeasure(false)
   $('#compare').classList.toggle('active', on)
   $('#compare span').textContent = on ? '退出对照' : '实景对照'
@@ -321,31 +353,39 @@ function reset() {
 function openDialog(kind) {
   controls.release()
   modal.className = kind
+  const styled = pos.furnished && !comparing
   $('h2').textContent = {
     switch: '切换房间',
     plan: '户型图',
     help: '漫游指南',
     settings: '漫游设置',
-    overview: '三维俯瞰',
+    overview: styled ? '现代原木 · 三维俯瞰' : '毛坯 · 三维俯瞰',
   }[kind]
   if (kind === 'switch') {
+    const thumbnail = (id) =>
+      thumbnails[
+        './assets/rooms/' +
+          (styled && [2, 3, 4].includes(id) ? 'oak-' : '') +
+          id +
+          '.webp'
+      ]
     panel.innerHTML =
       '<div id="gallery">' +
       rooms
         .map(
           ({ name, id }) =>
-            `<button data-id="${id}" class="${id === current ? 'active' : ''}"><img alt="" src="${thumbnails['./assets/rooms/' + id + '.webp']}"><span>${name}</span></button>`,
+            `<button data-id="${id}" class="${id === current ? 'active' : ''}"><img alt="" src="${thumbnail(id)}"><span>${name}</span></button>`,
         )
         .join('') +
       '</div>'
   } else if (kind === 'plan') {
     panel.innerHTML =
-      plan(current, true) +
+      plan(current, true, styled) +
       '<p>点选房间前往 · 轴线尺寸单位 mm · 上方为北</p><button id="showPlate">查看三维俯瞰</button>'
     $('#showPlate').onclick = () => openDialog('overview')
     updateMap()
   } else if (kind === 'overview') {
-    panel.innerHTML = `<img class="plate" src="${plate}" alt="银河中南里毛坯模型去顶俯瞰"><button id="showPlan">打开户型图选择房间</button>`
+    panel.innerHTML = `<img class="plate" src="${styled ? oakPlate : plate}" alt="银河中南里户型去顶俯瞰"><button id="showPlan">打开户型图选择房间</button>`
     $('#showPlan').onclick = () => openDialog('plan')
   } else if (kind === 'settings') {
     panel.innerHTML =
@@ -381,12 +421,14 @@ function openDialog(kind) {
   } else {
     panel.innerHTML = `
       <p>宜昌银河中南里 · 135-1 户型<br>约 135.29 m² 建筑面积 · 四室两厅两卫</p>
+      <h3>现代原木 · 公共区域样板</h3>
+      <p>客餐厅、厨房与大阳台已布置。点顶部方案或按 V 原地切换毛坯与原木。如果当前位置与家具重叠，站位会自动调整。其余空间保留毛坯。家具与灯光为设计示意。</p>
       <h3>移动与观察</h3>
       <p>电脑上单击画面后，直接移动鼠标转头。用 WASD 或方向键移动，按空格跳跃，按住 Shift 快跑、C 蹲下、鼠标右键放大观察。Esc 释放鼠标。也可以按住鼠标拖动画面环视。</p>
       <p>手机上用左下摇杆走路，同时在右侧滑动转头。轻推慢走，向上推过摇杆外圈快跑，点右下角「跳跃」起跳。可在设置中调整转头灵敏度。</p>
       <p>点选地面标记或房间缩略图跳转。按 M 展开户型图，R 回到客餐厅。设备平台隔着高窗台，请从户型图进入或离开。</p>
       <h3>核对模型</h3>
-      <p>${hasTour ? '实景对照固定在相近机位。左右拖动分界线，拖动画面可同步环视。点击房间名旁的箭头逐间对照，点击两个角度名称可对准同一处细节。' : '可从三维俯瞰核对房间布局。'}测距时依次点击两个建筑表面，可查看模型中的三维直线距离。</p>
+      <p>${hasTour ? '实景对照时暂时恢复毛坯，固定在相近机位。左右拖动分界线，拖动画面可同步环视。点击房间名旁的箭头逐间对照，点击两个角度名称可对准同一处细节。' : '可从三维俯瞰核对房间布局。'}测距时依次点击两处表面，可查看模型中的三维直线距离。</p>
       <p><small>户型按实拍左右翻转。净高暂取 2.76 m，墙厚、开口和标高为估算，窗外为示意。北次卧 2 通往设备平台的洞口未见窗框。两卫透光效果为估计。模型仅供空间核对，施工前请实测。</small></p>`
   }
   if (!modal.open) modal.showModal()
@@ -407,19 +449,23 @@ modal.onclick = (e) => {
   }
 }
 $('#close').onclick = () => modal.close()
-for (const key of ['switch', 'plan', 'help', 'settings']) $('#' + key).onclick = () => openDialog(key)
+for (const key of ['switch', 'plan', 'help', 'settings'])
+  $('#' + key).onclick = () => openDialog(key)
 $('#mini').onclick = () => openDialog('plan')
 $('#reset').onclick = reset
 $('#compare').onclick = () => toggleCompare(!comparing)
 $('#measure').onclick = () => setMeasure(!measuring)
 $('#fullscreen').hidden = !document.fullscreenEnabled
 $('#fullscreen').onclick = () =>
-  document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+  document.fullscreenElement
+    ? document.exitFullscreen()
+    : document.documentElement.requestFullscreen()
 document.onfullscreenchange = () => {
   const el = $('#fullscreen')
   el.title = document.fullscreenElement ? '退出全屏' : '全屏'
   el.setAttribute('aria-label', el.title)
-  el.innerHTML = '<i data-lucide="' + (document.fullscreenElement ? 'minimize' : 'maximize') + '"></i>'
+  el.innerHTML =
+    '<i data-lucide="' + (document.fullscreenElement ? 'minimize' : 'maximize') + '"></i>'
   icons()
 }
 
@@ -449,7 +495,7 @@ const controls = bindControls({
     if (!measuring) return
     const hit = view.pick(x, y)
     if (!hit) {
-      $('#notice').textContent = '未选中实体，请点选墙面、地面或窗框'
+      $('#notice').textContent = '未选中实体，请点选墙面、地面或家具'
       return
     }
     if (points.length === 2) points.length = 0
@@ -460,6 +506,7 @@ const controls = bindControls({
 })
 window.addEventListener('keydown', (e) => {
   if (modal.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+  if (e.code === 'KeyV') applyLayout(!pos.furnished)
   if (e.code === 'KeyM') openDialog('plan')
   if (e.code === 'KeyR') reset()
   if (e.code === 'Escape') {

@@ -33,7 +33,7 @@ def visit(browser, width, height, mobile=False):
                             has_touch=mobile, is_mobile=mobile)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda m: errors.append(m.text[:500]) if m.type == 'error' else None)
-    page.set_default_timeout(15000)
+    page.set_default_timeout(int(os.environ.get('HOMEVIZ_TIMEOUT_MS', '15000')))
     if offline_file:
         open_offline(page)
     else:
@@ -132,6 +132,17 @@ with sync_playwright() as p:
         preview.context.close()
         print('PASS static offline preview without scripts', flush=True)
     page = visit(browser, 1280, 760)
+    initial = marker()
+    assert page.get_attribute('#oak','aria-pressed') == 'true'
+    page.click('#bare')
+    frames()
+    assert page.get_attribute('#bare','aria-pressed') == 'true'
+    assert marker() == initial
+    page.keyboard.press('v')
+    frames()
+    assert marker() == initial
+    assert page.get_attribute('#oak','aria-pressed') == 'true'
+    print('PASS desktop same-camera switch by button and V', flush=True)
     page.locator('.pin:visible').first.click()
     page.wait_for_function("document.querySelector('#current').innerText!='客餐厅'")
     page.click('#reset')
@@ -198,6 +209,7 @@ with sync_playwright() as p:
     if page.evaluate('!!window.HOMEVIZ_TOUR'):
         page.click('#compare')
         page.wait_for_selector('#split')
+        assert not page.is_visible('#themes')
         page.mouse.click(410, 380)
         assert page.evaluate('!document.pointerLockElement')
         page.mouse.move(640, 380)
@@ -222,6 +234,7 @@ with sync_playwright() as p:
         assert page.inner_text('#stationName') == '设备平台'
         page.click('#compare')
         page.wait_for_function("document.querySelector('#current').innerText=='主卧'")
+        assert page.is_visible('#themes') and page.get_attribute('#oak','aria-pressed')=='true'
     page.click('#reset')
     page.evaluate("() => { document.querySelector('canvas').requestPointerLock = () => Promise.reject() }")
     page.mouse.click(400, 300)
@@ -237,6 +250,14 @@ with sync_playwright() as p:
 
     page = visit(browser, 390, 844, mobile=True)
     session = page.context.new_cdp_session(page)
+    initial = marker()
+    page.tap('#bare')
+    frames()
+    page.tap('#oak')
+    frames()
+    assert marker() == initial
+    assert page.get_attribute('#oak','aria-pressed') == 'true'
+    print('PASS mobile same-camera switch', flush=True)
     pin = page.locator('.pin:visible').first
     r = pin.bounding_box()
     x, y = r['x'] + 16, r['y'] + 12

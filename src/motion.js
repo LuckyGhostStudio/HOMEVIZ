@@ -1,7 +1,9 @@
+import { furniture, viewpoints } from './oak/layout.js'
 import { boxes, slabs, pipes } from './house.js'
 import { rooms, roomAt } from './places.js'
 const radius = 0.185
 const blockers = boxes.filter((b) => b.solid && b.bounds[1] < 1.95 && b.bounds[4] > 0)
+const fitted = [...blockers, ...furniture.map(([x, z, X, Z]) => ({ bounds: [x, 0, z, X, 2, Z] }))]
 const overhead = boxes.filter((b) => b.bounds[1] >= 1.95)
 const drains = pipes.filter((p) => p.top > 0.3)
 const distance = (a, l, r) => Math.max(l - a, 0, a - r)
@@ -12,8 +14,8 @@ export function ground(x, z) {
 }
 // Include lintels, soffits and exposed services, even those with no
 // horizontal collision. Check the full player radius before entering a bay.
-export function ceiling(x, z) {
-  let height = Infinity
+export function ceiling(x, z, furnished = false) {
+  let height = furnished && x < 1.9 && z > 3.65 && z < 7.38 ? 2.43 : Infinity
   for (const {
     bounds: [a, y, b, A, , B],
   } of overhead) {
@@ -21,11 +23,11 @@ export function ceiling(x, z) {
   }
   return height
 }
-export function clear(x, z) {
+export function clear(x, z, furnished = false) {
   if (!roomAt(x, z)) return false
   for (const {
     bounds: [a, , b, A, , B],
-  } of blockers) {
+  } of furnished ? fitted : blockers) {
     if (distance(x, a, A) ** 2 + distance(z, b, B) ** 2 < radius ** 2) return false
   }
   return !drains.some((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < (p.r + radius) ** 2)
@@ -33,6 +35,7 @@ export function clear(x, z) {
 // Resolve the disc against the closest point on each wall, jamb or pipe.
 // A diagonal input keeps its tangent component instead of snagging on a corner.
 function slide(pos, dx, dz) {
+  const { furnished } = pos
   let x = pos.x + dx,
     z = pos.z + dz
   function project(a, b, r) {
@@ -46,17 +49,17 @@ function slide(pos, dx, dz) {
   }
   for (const {
     bounds: [a, , b, A, , B],
-  } of blockers) {
+  } of furnished ? fitted : blockers) {
     project(Math.max(a, Math.min(A, x)), Math.max(b, Math.min(B, z)), radius)
   }
   for (const p of drains) project(p.x, p.z, radius + p.r)
-  if (clear(x, z)) {
+  if (clear(x, z, furnished)) {
     pos.x = x
     pos.z = z
   } else {
     // Intersecting contacts and the outer footprint still need a safe fallback.
-    if (clear(pos.x + dx, pos.z)) pos.x += dx
-    if (clear(pos.x, pos.z + dz)) pos.z += dz
+    if (clear(pos.x + dx, pos.z, furnished)) pos.x += dx
+    if (clear(pos.x, pos.z + dz, furnished)) pos.z += dz
   }
 }
 
@@ -64,7 +67,43 @@ export function move(pos, dx, dz) {
   const steps = Math.ceil(Math.hypot(dx, dz) / 0.035)
   for (let i = 0; i < steps; i++) slide(pos, dx / steps, dz / steps)
 }
-export function spawn(id) {
-  const { x, z, yaw } = rooms[id]
-  return { x, z, heading: (yaw * Math.PI) / 180, pitch: -0.076, level: ground(x, z) }
+export function spawn(id, furnished = false) {
+  const { x, z, yaw, pitch } = (furnished && viewpoints[id]) || rooms[id]
+  return {
+    x,
+    z,
+    heading: (yaw * Math.PI) / 180,
+    pitch: pitch == null ? -0.076 : (pitch * Math.PI) / 180,
+    level: ground(x, z),
+    furnished,
+  }
+}
+
+// Most switches preserve the exact camera. If a newly enabled object occupies
+// the player, find the nearest free point without crossing a wall or threshold.
+export function setLayout(pos, furnished) {
+  pos.furnished = furnished
+  if (!furnished || clear(pos.x, pos.z, true)) return false
+  const here = roomAt(pos.x, pos.z)
+  for (let step = 1; step <= 50; step++) {
+    for (let i = 0; i < 48; i++) {
+      const angle = (i * Math.PI) / 24
+      const x = pos.x + step * 0.04 * Math.cos(angle),
+        z = pos.z + step * 0.04 * Math.sin(angle)
+      if (roomAt(x, z) !== here || !clear(x, z, true)) continue
+      let accessible = true
+      for (let j = 1; j < step; j++)
+        if (!clear(pos.x + ((x - pos.x) * j) / step, pos.z + ((z - pos.z) * j) / step)) {
+          accessible = false
+          break
+        }
+      if (accessible) {
+        Object.assign(pos, { x, z, level: ground(x, z) })
+        return true
+      }
+    }
+  }
+  const { x, z, level } = spawn(here.id, true)
+  Object.assign(pos, { x, z, level })
+  return true
 }

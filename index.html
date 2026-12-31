@@ -20,7 +20,7 @@
     <div id="reticle" aria-hidden="true"></div>
     <div id="lockHelp" class="glass">
       <kbd>WASD</kbd>移动 <kbd>Shift</kbd>快跑 <kbd>空格</kbd>跳跃 <kbd>C</kbd>蹲下 <kbd>右键</kbd>放大
-      <kbd>M</kbd>户型图 <kbd>Esc</kbd>释放鼠标
+      <kbd>V</kbd>切换方案 <kbd>M</kbd>户型图 <kbd>Esc</kbd>释放鼠标
     </div>
     <svg id="dimension" hidden>
       <line />
@@ -42,6 +42,10 @@
         >HOMEVIZ
       </div>
       <div id="project">银河中南里<span>135-1 户型</span></div>
+      <div id="themes" class="glass" role="group" aria-label="切换装修方案 (V)">
+        <button id="bare" aria-pressed="false" title="毛坯原貌 (V)"><i></i>毛坯</button>
+        <button id="oak" aria-pressed="true" title="客餐厅、厨房和大阳台 · 现代原木 (V)"><i></i>现代原木</button>
+      </div>
       <nav>
         <button class="glass" id="compare"><i data-lucide="columns-2"></i><span>实景对照</span></button>
         <button class="glass circle" id="help" title="操作指南" aria-label="操作指南">
@@ -52,6 +56,7 @@
         </button>
       </nav>
     </header>
+    <span id="relocate" class="glass" role="status" hidden>已移至家具旁的空位</span>
     <section id="split" hidden>
       <span class="glass">现场实拍</span><span class="glass">三维模型</span>
       <div id="divider">

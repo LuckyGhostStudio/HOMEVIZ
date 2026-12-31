@@ -1,3 +1,4 @@
+import { furniture } from './oak/layout.js'
 import { platformZ, bareOpening, kitchenWindow, bathWindow, bays } from './windows.js'
 import { walls } from './house.js'
 import { rooms, mainPassage } from './places.js'
@@ -17,7 +18,7 @@ function chain(start, offset, values, vertical = false) {
   return vertical ? '<g transform="rotate(90)">' + str + '</g>' : str
 }
 
-export function plan(id, full = false) {
+export function plan(id, full = false, furnished = false) {
   const labels = [
     [3.5, -0.57],
     [4.65, 1.87],
@@ -67,6 +68,7 @@ export function plan(id, full = false) {
       <path d="M${bareOpening[0]} ${platformZ}H${bareOpening[1]}" stroke="#fff" stroke-dasharray=".1 .07" stroke-width=".07"/>
       <path d="M9 7.4h6.9M10.54 0H15.9" stroke="#fff9" stroke-width=".054"/>
       ${dimensions}
+      ${furnished ? '<g fill="#ffdbad44" stroke="#ffe5beac" stroke-width=".038">' + furniture.map((r) => rect(r, 'rx=".063"')).join('') + '</g>' : ''}
       <g class="locator">
         <path d="M0 0l-1.55 -2.3Q0 -3.4 1.55 -2.3Z" fill="#ff914c" opacity=".47"/>
         <circle r=".415" fill="#ff8640" stroke="#fff" stroke-width=".155"/>

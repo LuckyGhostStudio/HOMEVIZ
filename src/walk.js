@@ -73,7 +73,7 @@ export function createWalker() {
     if (airborne) {
       level += (vertical - (gravity * dt) / 2) * dt
       vertical -= gravity * dt
-      const limit = ceiling(pos.x, pos.z) - eye - crown
+      const limit = ceiling(pos.x, pos.z, pos.furnished) - eye - crown
       if (level > limit) {
         level = limit
         vertical = Math.min(0, vertical)
@@ -97,7 +97,11 @@ export function createWalker() {
     const targetZoom = focus ? 1.65 : 1 - (animated && sprint ? 0.05 * Math.min(1, stride) : 0)
     const nextZoom = damp(zoom, targetZoom, focus ? 26 : 18, dt)
     const changed =
-      travel > 0 || bob !== nextBob || height !== nextHeight || zoom !== nextZoom || pos.level !== level
+      travel > 0 ||
+      bob !== nextBob ||
+      height !== nextHeight ||
+      zoom !== nextZoom ||
+      pos.level !== level
     bob = nextBob
     height = nextHeight
     zoom = nextZoom

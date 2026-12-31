@@ -12,12 +12,14 @@ with sync_playwright() as p:
     page.goto('http://localhost:5173/')
     page.wait_for_selector('#loader',state='hidden')
     page.add_style_tag(content='body>*:not(canvas,dialog,#loader){opacity:0!important}')
-    for i in range(13):
+    for prefix,i in [("oak-",n) for n in (2,3,4)]+[("",n) for n in range(13)]:
+        if i==0:
+            page.click('#bare')
         page.click('#switch')
         button=page.locator(f'#gallery button[data-id="{i}"]')
         name=button.inner_text()
         button.click()
         page.wait_for_function("text=>document.querySelector('#current').textContent===text",arg=name)
         page.wait_for_timeout(180)
-        page.screenshot(path=output/f'{i}.png')
+        page.screenshot(path=output/f'{prefix}{i}.png')
     browser.close()

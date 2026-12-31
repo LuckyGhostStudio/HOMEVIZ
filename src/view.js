@@ -1,4 +1,5 @@
 import { boxes, pipes, wraps } from './house.js'
+import { createInterior } from './oak/render.js'
 import { filmMesh } from './guard.js'
 import { createResolutionController } from './resolution.js'
 import * as T from 'three'
@@ -72,19 +73,21 @@ function buildShell(glazing) {
   g.setIndex(indices)
   return g
 }
-function protectionFilm(brightness) {
-  const parts = wraps.map((strip) => {
-    const { points, uv, triangles } = filmMesh(strip)
-    const roll = []
-    const kind = strip.style === 'cap' ? 2 : strip.style === 'post' ? 1 : 0
-    for (let i = 0; i < uv.length; i += 2) roll.push(strip.seed, kind)
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
-    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-    g.setAttribute('roll', new T.Float32BufferAttribute(roll, 2))
-    g.setIndex(triangles)
-    return g
-  })
+function protectionFilm(brightness, balcony) {
+  const parts = wraps
+    .filter((w) => w.z > 9.4 === balcony)
+    .map((strip) => {
+      const { points, uv, triangles } = filmMesh(strip)
+      const roll = []
+      const kind = strip.style === 'cap' ? 2 : strip.style === 'post' ? 1 : 0
+      for (let i = 0; i < uv.length; i += 2) roll.push(strip.seed, kind)
+      const g = new T.BufferGeometry()
+      g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+      g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+      g.setAttribute('roll', new T.Float32BufferAttribute(roll, 2))
+      g.setIndex(triangles)
+      return g
+    })
   const material = new T.ShaderMaterial({
     uniforms: { brightness },
     vertexShader: filmVertex,
@@ -103,7 +106,10 @@ function plumbing() {
       const g = new T.CylinderGeometry(r, r, Y - y, 24).translate(p.x, (y + Y) * 0.5, p.z)
       g.setAttribute(
         'kind',
-        new T.Float32BufferAttribute(Array(g.attributes.position.count).fill(types.indexOf(p.mat)), 1),
+        new T.Float32BufferAttribute(
+          Array(g.attributes.position.count).fill(types.indexOf(p.mat)),
+          1,
+        ),
       )
       parts.push(g)
     }
@@ -146,7 +152,17 @@ export async function createView(canvas) {
   })
   const shell = new T.Mesh(buildShell(false), opaque)
   scene.add(shell, new T.Mesh(plumbing(), opaque), new T.Mesh(buildShell(true), glass))
-  scene.add(protectionFilm(uniforms.brightness))
+  const balconyFilm = protectionFilm(uniforms.brightness, true)
+  const interior = await createInterior(loader, uniforms)
+  scene.add(protectionFilm(uniforms.brightness, false), balconyFilm, interior)
+  const targets = [shell, scene.children[1]]
+  function furnish(enabled) {
+    interior.visible = enabled
+    balconyFilm.visible = !enabled
+    targets.length = 2
+    if (enabled) targets.push(...interior.children)
+  }
+  furnish(false)
   const skybox = new T.Mesh(
     new T.SphereGeometry(65, 40, 24),
     new T.ShaderMaterial({
@@ -169,7 +185,7 @@ export async function createView(canvas) {
       },
       camera,
     )
-    return picker.intersectObject(shell)[0]
+    return picker.intersectObjects(targets, false)[0]
   }
   const resolution = createResolutionController()
   let fullRatio, minimumRatio
@@ -209,7 +225,7 @@ export async function createView(canvas) {
     }
   }
   resize()
-  return { draw, resize, adapt, pick, camera, scene, reference }
+  return { furnish, targets, draw, resize, adapt, pick, camera, scene, reference }
 }
 
 // Omit caps fully covered by a neighbouring opaque box, e.g. at lintels.

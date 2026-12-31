@@ -1,10 +1,21 @@
 # HOMEVIZ · 银河中南里 135-1
 
-宜昌银河中南里 135-1 户型的可编辑毛坯模型。以米为单位，从同一组尺寸生成 Three.js 网页、碰撞体、灯光贴图和 Blender 工程。首版只做空间复核，未加入装修。
+宜昌银河中南里 135-1 户型的可编辑三维模型。以米为单位，从同一组尺寸生成 Three.js 网页、碰撞体、灯光贴图和 Blender 工程。当前提供全屋毛坯和现代原木公共区域样板，原毛坯基线见标签 `shell-v1`。
 
 ![毛坯模型去顶俯瞰](src/assets/cutaway.webp)
 
 [在浏览器里漫游](https://luckyghoststudio.github.io/HOMEVIZ/) · 电脑和手机共用同一个网址，公开版仅含模型。
+
+## 现代原木 · 第一套样板
+
+![客餐厅](src/assets/rooms/oak-2.webp) ![大阳台](src/assets/rooms/oak-3.webp) ![厨房](src/assets/rooms/oak-4.webp)
+
+进入后从客餐厅开始。点击顶部「毛坯 / 现代原木」或按 V 在当前视角切换。若站位与刚启用的家具重叠，会移到同一房间的附近空位。标记、房间缩略图、地图、测距及碰撞随方案改变。含实拍的本地文件在对照期间自动显示毛坯，退出恢复原方案和站位。
+
+- 客餐厅采用浅橡木地面、暖白墙面、低矮电视柜和三人沙发，搭配 1.61 × 0.85 m 四人桌。收椅时，椅背至沙发背面约 1.08 m。客厅和卧室之间保留横向通道。
+- 厨房保留原有窗和约 2.09 m 宽的开口，沿长墙安排冰箱、灶台、操作台与水槽。柜深约 0.63 m，柜前至对侧墙面约 0.96 m。厨房门、燃气和排烟方案待现场确认。
+- 大阳台保留高差、护栏和梁，示意拆除护栏保护膜后的状态。两端为洗衣柜和双椅休闲区，保留中部通道。阳台未封窗，内外门窗、防水及家电防雨条件待核实。
+- 玄关、过道、卧室和卫生间维持毛坯。所有软装、灯具、家具、材质和设备均为设计示意，非现场实物。家具碰撞使用近似占地。尺寸为模型估值，不能据此开料、改墙或确定水电点位。
 
 ## 打开漫游
 
@@ -108,6 +119,20 @@ python3 tools/thumbnails.py
 mogrify -path src/assets/rooms -format webp -resize 300x -quality 86 .generated/rooms/*.png
 ```
 
+### 更新装修样板
+
+`src/oak/` 内的造型以米为单位，`layout.js` 保存碰撞占地和漫游机位。移动家具时也要更新其占地并重跑通行测试。网页将墙地面光照压入二维贴图，小件保留顶点采样。光照缓存依赖几何的顶点顺序。修改造型、材质反照率或灯光后，需在 Linux 中使用 Embree 4 开发包、OpenMP、g++ 和 ImageMagick 重新生成。日常运行和打包直接读取仓库中的资源。
+
+```sh
+bash tools/oak.sh 336
+# 如只需要更新 Blender 几何，可用 node tools/oak.mjs 代替上行
+blender -b .generated/HOMEVIZ.blend -t 4 --python-exit-code 1 -P tools/interior.py
+blender -b .generated/HOMEVIZ-oak.blend -t 4 --python-exit-code 1 -P tools/cutaway.py
+convert .generated/oak-cutaway.png -resize 1400x -quality 92 src/assets/oak-cutaway.webp
+```
+
+先按上文生成毛坯工程。装修工程另存为 `.generated/HOMEVIZ-oak.blend`，集合 11 为家具与饰面，集合 12 为样板顶面及灯光，集合 13 保留隐藏的阳台保护膜。Blender 使用独立的 Cycles 材质和灯光，画面与网页有差异。
+
 ## 发布到 GitHub Pages
 
 站点从 `gh-pages` 分支根目录发布。更新前在 `main` 运行 `npm test`、`npm run build` 和 `python3 tests/browser.py dist/index.html`。再将标准构建的 `dist/index.html` 复制到 `gh-pages` 的独立工作目录并推送，保留 `.nojekyll`。两个分支不需合并。发布后用 `python3 tests/browser.py https://luckyghoststudio.github.io/HOMEVIZ/` 验证。
@@ -124,3 +149,6 @@ mogrify -path src/assets/rooms -format webp -resize 300x -quality 86 .generated/
 - [Concrete Layers 02](https://polyhaven.com/a/concrete_layers_02) 和 [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02) · Rob Tuytel
 - [Concrete Wall 008](https://polyhaven.com/a/concrete_wall_008) · Charlotte Baglioni、Dario Barresi
 - [Scuffed Cement](https://polyhaven.com/a/scuffed_cement) · Dimitrios Savva、Dario Barresi
+- [White Oak Veneer](https://polyhaven.com/a/white_oak_veneer) · Jenelle van Heerden
+- [Laminate Floor 02](https://polyhaven.com/a/laminate_floor_02) · Charlotte Baglioni、Dario Barresi
+- [Rough Linen](https://polyhaven.com/a/rough_linen) · colormass、Rico Cilliers
